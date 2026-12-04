@@ -1,0 +1,495 @@
+// La città: caricamento dei chunk, costruzione delle mesh, collisioni e tipo di superficie.
+import * as THREE from 'three';
+import { CHUNK, chunkKey } from './config.js';
+
+const CELL = 16;
+const cellKey = (cx, cz) => cx * 100003 + cz;
+
+// tipi di ostacolo
+export const OB_BUILDING = 0, OB_WALL = 1, OB_FENCE = 2, OB_TREE = 3, OB_WRECK = 4;
+
+const AREA_COLOR = { 1: 0x6f9a4f, 2: 0x3b7ea1, 3: 0xcfc4b0, 4: 0x4e7a3a, 5: 0x4f8f3a, 6: 0x6d6d6d, 7: 0x7d7064, 8: 0x7f9a6a, 9: 0xa08a6a };
+const AREA_Y = { 1: 0.03, 2: 0.045, 3: 0.035, 4: 0.032, 5: 0.038, 6: 0.036, 7: 0.031, 8: 0.033, 9: 0.034 };
+const ROAD_COLOR = (cls, flags) => {
+  if (cls <= 9) return cls <= 5 ? 0x34363b : 0x3c3e43;
+  if (cls === 10) return 0xcfc6b4;
+  if (cls === 12) return 0x8a4d3f;
+  if (cls === 13 || cls === 15) return 0xa99a78;
+  return 0xb8ad9a;
+};
+const SURF_COLOR = { 1: 0x6f6c68, 2: 0x5d5249, 3: 0xa89574, 4: 0x6f9a4f, 5: 0x7a5a3c };
+const FACADES = [0xd9a15b, 0xc96d4b, 0xe8d8b5, 0xb7b2a8, 0xe9c46a, 0xddd6c8, 0xa85a3c, 0xd4b48c, 0xcfa98a, 0xbfb8a5];
+
+function windowTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = '#5b6470'; g.fillRect(18, 14, 28, 34);
+  g.fillStyle = '#8c96a3'; g.fillRect(20, 16, 24, 14);
+  g.fillStyle = '#e0dcd4'; g.fillRect(14, 48, 36, 4);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+export class World {
+  constructor(scene) {
+    this.scene = scene;
+    this.chunks = new Map();     // key -> chunk
+    this.pending = new Set();
+    this.buildQueue = [];
+    this.grid = new Map();       // collisioni: cella -> [chunk, indice, ...]
+    this.roadGrid = new Map();   // superficie strade: cella -> [chunk, indice, ...]
+    this.dynamic = [];           // ostacoli dinamici (rottami)
+    const tex = windowTexture();
+    this.mat = {
+      wall: new THREE.MeshLambertMaterial({ vertexColors: true, map: tex, side: THREE.DoubleSide }),
+      roof: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
+      water: new THREE.MeshLambertMaterial({ color: 0x3b7ea1, emissive: 0x0b2030 }),
+      tree: new THREE.MeshLambertMaterial({ vertexColors: true }),
+    };
+    this.treeGeo = makeTreeGeometry();
+    this.available = null;
+  }
+  async init(indexUrl) {
+    const idx = await (await fetch(indexUrl)).json();
+    this.available = new Set(idx.keys);
+  }
+
+  // ---- streaming ----
+  update(fx, fz, loadR, keepR) {
+    const cx = Math.floor(fx / CHUNK), cz = Math.floor(fz / CHUNK);
+    const want = [];
+    for (let i = -loadR; i <= loadR; i++) for (let j = -loadR; j <= loadR; j++) {
+      const k = chunkKey(cx + i, cz + j);
+      if (!this.available.has(k) || this.chunks.has(k) || this.pending.has(k)) continue;
+      want.push([i * i + j * j, k]);
+    }
+    want.sort((a, b) => a[0] - b[0]);
+    for (const [, k] of want.slice(0, 4)) this.fetchChunk(k);
+    for (const [k, ch] of this.chunks) {
+      if (Math.abs(ch.cx - cx) > keepR || Math.abs(ch.cz - cz) > keepR) this.unload(k);
+    }
+    // costruisce al massimo un chunk per fotogramma
+    if (this.buildQueue.length) {
+      this.buildQueue.sort((a, b) => (Math.hypot(a.cx - cx, a.cz - cz) - Math.hypot(b.cx - cx, b.cz - cz)));
+      const item = this.buildQueue.shift();
+      if (!this.chunks.has(item.key)) this.build(item.key, item.data);
+    }
+  }
+  async preload(fx, fz, r, onProgress) {
+    const cx = Math.floor(fx / CHUNK), cz = Math.floor(fz / CHUNK);
+    const keys = [];
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const k = chunkKey(cx + i, cz + j); if (this.available.has(k) && !this.chunks.has(k)) keys.push(k); }
+    let done = 0;
+    await Promise.all(keys.map(async (k) => {
+      const data = await (await fetch(`map/chunks/${k}.json`)).json();
+      if (!this.chunks.has(k)) this.build(k, data);
+      onProgress && onProgress(++done / keys.length);
+    }));
+  }
+  async fetchChunk(k) {
+    this.pending.add(k);
+    try {
+      const data = await (await fetch(`map/chunks/${k}.json`)).json();
+      this.buildQueue.push({ key: k, data, cx: +k.split('_')[0], cz: +k.split('_')[1] });
+    } catch (e) { console.warn('chunk', k, e); }
+    this.pending.delete(k);
+  }
+  unload(k) {
+    const ch = this.chunks.get(k);
+    if (!ch) return;
+    this.scene.remove(ch.group);
+    ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    for (const key of ch.cells) { const l = this.grid.get(key); if (l) { const f = []; for (let i = 0; i < l.length; i += 2) if (l[i] !== ch) f.push(l[i], l[i + 1]); f.length ? this.grid.set(key, f) : this.grid.delete(key); } }
+    for (const key of ch.roadCells) { const l = this.roadGrid.get(key); if (l) { const f = []; for (let i = 0; i < l.length; i += 2) if (l[i] !== ch) f.push(l[i], l[i + 1]); f.length ? this.roadGrid.set(key, f) : this.roadGrid.delete(key); } }
+    this.chunks.delete(k);
+  }
+
+  // ---- costruzione mesh e collisioni di un chunk ----
+  build(key, data) {
+    const [cx, cz] = key.split('_').map(Number);
+    const ch = { key, cx, cz, group: new THREE.Group(), segs: [], cells: new Set(), roads: [], roadCells: new Set(), water: [] };
+    const addSeg = (x0, z0, x1, z1, type, r = 0) => {
+      const idx = ch.segs.length; ch.segs.push([x0, z0, x1, z1, type, r]);
+      const pad = r + 0.01;
+      const a0 = Math.floor((Math.min(x0, x1) - pad) / CELL), a1 = Math.floor((Math.max(x0, x1) + pad) / CELL);
+      const b0 = Math.floor((Math.min(z0, z1) - pad) / CELL), b1 = Math.floor((Math.max(z0, z1) + pad) / CELL);
+      for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+        const ck = cellKey(a, b); let l = this.grid.get(ck); if (!l) { l = []; this.grid.set(ck, l); }
+        l.push(ch, idx); ch.cells.add(ck);
+      }
+    };
+
+    // --- edifici ---
+    const wp = [], wn = [], wc = [], wuv = [], rp = [], rn = [], rc = [];
+    const col = new THREE.Color();
+    for (const b of data.b) {
+      const h = b[0], minH = b[1], id = b[2];
+      let pts = b.slice(3);
+      let A = 0; for (let i = 0, n = pts.length; i < n; i += 2) { const j = (i + 2) % n; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
+      if (A < 0) { const r = []; for (let i = pts.length - 2; i >= 0; i -= 2) r.push(pts[i], pts[i + 1]); pts = r; }
+      const tall = h > 45;
+      const base = tall ? 0x8fa3b5 : (h > 40 && Math.abs(A) > 3000 ? 0xefe6dc : FACADES[(id >>> 0) % FACADES.length]);
+      col.setHex(base);
+      const n = pts.length / 2;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const x0 = pts[i * 2], z0 = pts[i * 2 + 1], x1 = pts[j * 2], z1 = pts[j * 2 + 1];
+        const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
+        if (L < 0.05) continue;
+        const nx = dz / L, nz = -dx / L;
+        const shade = 0.82 + 0.18 * Math.abs(nx * 0.6 + nz * 0.8);
+        const r = col.r * shade, g = col.g * shade, bl = col.b * shade;
+        const u1 = L / 4, v0 = minH / 3.3, v1 = h / 3.3;
+        wp.push(x0, minH, z0, x1, minH, z1, x1, h, z1, x0, minH, z0, x1, h, z1, x0, h, z0);
+        for (let k = 0; k < 6; k++) { wn.push(nx, 0, nz); wc.push(r, g, bl); }
+        wuv.push(0, v0, u1, v0, u1, v1, 0, v0, u1, v1, 0, v1);
+        if (minH < 2) addSeg(x0, z0, x1, z1, OB_BUILDING);
+      }
+      // tetto
+      const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(pts[i * 2], pts[i * 2 + 1]));
+      let tris;
+      try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
+      const rr = col.r * 0.62, rg = col.g * 0.6, rb = col.b * 0.58;
+      for (const t of tris) for (const k of t) { rp.push(contour[k].x, h, contour[k].y); rn.push(0, 1, 0); rc.push(rr, rg, rb); }
+    }
+    if (wp.length) ch.group.add(mesh(this.mat.wall, wp, wn, wc, wuv));
+    if (rp.length) ch.group.add(mesh(this.mat.roof, rp, rn, rc));
+
+    // --- aree ---
+    const ap = [], an = [], ac = [];
+    const trees = [];
+    for (const a of data.a) {
+      const kind = a[0], pts = a.slice(1), n = pts.length / 2;
+      if (n < 3) continue;
+      const y = AREA_Y[kind] ?? 0.03;
+      col.setHex(AREA_COLOR[kind] ?? 0x888888);
+      const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(pts[i * 2], pts[i * 2 + 1]));
+      let tris; try { tris = THREE.ShapeUtils.triangulateShape(contour, []); } catch { tris = []; }
+      for (const t of tris) for (const k of t) { ap.push(contour[k].x, y, contour[k].y); an.push(0, 1, 0); ac.push(col.r, col.g, col.b); }
+      if (kind === 2) {
+        let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
+        for (let i = 0; i < pts.length; i += 2) { minx = Math.min(minx, pts[i]); maxx = Math.max(maxx, pts[i]); minz = Math.min(minz, pts[i + 1]); maxz = Math.max(maxz, pts[i + 1]); }
+        ch.water.push({ pts, minx, minz, maxx, maxz });
+      }
+      if (kind === 1 || kind === 4 || kind === 8) scatterTrees(pts, kind === 4 ? 90 : 320, trees, (a.length * 7919) | 0);
+    }
+    if (ap.length) ch.group.add(mesh(this.mat.flat, ap, an, ac));
+
+    // --- strade ---
+    const sp = [], sn = [], sc = [];
+    const mp = [], mn = [], mc = [];
+    for (const r of data.r) {
+      const cls = r[0], w = r[1], flags = r[2], surf = r[3], pts = r.slice(4);
+      const y = cls <= 9 ? 0.08 : 0.1 + (cls === 12 ? 0.005 : 0);
+      col.setHex(cls <= 9 && SURF_COLOR[surf] ? SURF_COLOR[surf] : ROAD_COLOR(cls, flags));
+      ribbon(pts, w, y, col, sp, sn, sc, true);
+      const ri = ch.roads.length; ch.roads.push({ cls, w, flags, surf, pts });
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        const pad = w / 2 + 1;
+        const a0 = Math.floor((Math.min(pts[i], pts[i + 2]) - pad) / CELL), a1 = Math.floor((Math.max(pts[i], pts[i + 2]) + pad) / CELL);
+        const b0 = Math.floor((Math.min(pts[i + 1], pts[i + 3]) - pad) / CELL), b1 = Math.floor((Math.max(pts[i + 1], pts[i + 3]) + pad) / CELL);
+        for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+          const ck = cellKey(a, b); let l = this.roadGrid.get(ck); if (!l) { l = []; this.roadGrid.set(ck, l); }
+          if (l[l.length - 2] !== ch || l[l.length - 1] !== ri) l.push(ch, ri);
+          ch.roadCells.add(ck);
+        }
+      }
+      // segnaletica: linea tratteggiata centrale sulle strade principali a doppio senso
+      if (cls <= 5 && !(flags & 4) && w >= 8) dashes(pts, 0.095, mp, mn, mc);
+      if (flags & 16) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
+    }
+    if (sp.length) ch.group.add(mesh(this.mat.flat, sp, sn, sc));
+
+    // --- marciapiedi rialzati con cordolo lungo le strade carrabili (interrotti agli incroci) ---
+    {
+      const P = [], N = [], C = [];
+      const TOP = 0.22, BASE = 0.08;
+      const cTop = new THREE.Color(0xb3ada2), cCurb = new THREE.Color(0xe0dbd0), cSide = new THREE.Color(0x8f8a82);
+      const quad = (a, b, c, d, nx, ny, nz, col) => {
+        P.push(...a, ...b, ...c, ...a, ...c, ...d);
+        for (let k = 0; k < 6; k++) { N.push(nx, ny, nz); C.push(col.r, col.g, col.b); }
+      };
+      const inRoad = (x, z, self) => {
+        const l = this.roadGrid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+        if (!l) return false;
+        for (let i = 0; i < l.length; i += 2) {
+          const rd = l[i].roads[l[i + 1]];
+          if (rd === self || rd.cls > 9) continue;
+          const p = rd.pts, hw = rd.w / 2 + 0.4;
+          for (let k = 0; k + 3 < p.length; k += 2) {
+            const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L2 = dx * dx + dz * dz || 1;
+            let t = ((x - p[k]) * dx + (z - p[k + 1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            if (Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t) < hw) return true;
+          }
+        }
+        return false;
+      };
+      for (const rd of ch.roads) {
+        if (rd.cls < 3 || rd.cls > 8 || (rd.flags & 32)) continue;
+        const sw = rd.cls <= 5 ? 2.6 : 1.9, hw = rd.w / 2, p = rd.pts;
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          const x0 = p[i], z0 = p[i + 1], dx = p[i + 2] - x0, dz = p[i + 3] - z0, L = Math.hypot(dx, dz);
+          if (L < 0.3) continue;
+          const ux = dx / L, uz = dz / L, steps = Math.ceil(L / 3);
+          for (let k = 0; k < steps; k++) {
+            const ax = x0 + ux * L * (k / steps), az = z0 + uz * L * (k / steps);
+            const bx = x0 + ux * L * ((k + 1) / steps), bz = z0 + uz * L * ((k + 1) / steps);
+            for (const side of [-1, 1]) {
+              const nx = -uz * side, nz = ux * side;
+              const mid = hw + sw / 2;
+              if (inRoad(ax + nx * mid, az + nz * mid, rd) || inRoad(bx + nx * mid, bz + nz * mid, rd) || inRoad(ax + nx * hw, az + nz * hw, rd) || inRoad(bx + nx * hw, bz + nz * hw, rd)) continue;
+              const i0 = [ax + nx * hw, TOP, az + nz * hw], i1 = [bx + nx * hw, TOP, bz + nz * hw];
+              const o0 = [ax + nx * (hw + sw), TOP, az + nz * (hw + sw)], o1 = [bx + nx * (hw + sw), TOP, bz + nz * (hw + sw)];
+              quad(i0, i1, o1, o0, 0, 1, 0, cTop);
+              quad([i0[0], BASE, i0[2]], [i1[0], BASE, i1[2]], i1, i0, -nx, 0, -nz, cCurb); // cordolo verso la strada
+              quad([o0[0], 0, o0[2]], [o1[0], 0, o1[2]], o1, o0, nx, 0, nz, cSide);
+            }
+          }
+        }
+      }
+      if (P.length) ch.group.add(mesh(this.mat.roof, P, N, C));
+    }
+
+    // --- linee: canali, binari, muri, recinzioni ---
+    const lp = [], ln = [], lc = [], bp = [], bn = [], bc = [];
+    for (const l of data.l) {
+      const kind = l[0], w = l[1], pts = l.slice(2);
+      if (kind === 1 || kind === 2) {
+        col.setHex(0x3b7ea1); ribbon(pts, w, 0.05, col, lp, ln, lc, true);
+        ch.water.push({ line: pts, w });
+      } else if (kind === 3) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
+      else if (kind === 4) { col.setHex(0x6e6259); ribbon(pts, w, 0.07, col, lp, ln, lc, false); col.setHex(0x4a4440); railPair(pts, 0.72, 0.075, col, mp, mn, mc); }
+      else if (kind === 5 || kind === 6) {
+        const hgt = kind === 5 ? 2.2 : 1.5;
+        col.setHex(kind === 5 ? 0xb9a88f : 0x3c3f3a);
+        for (let i = 0; i + 3 < pts.length; i += 2) {
+          wallQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], hgt, col, bp, bn, bc);
+          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], kind === 5 ? OB_WALL : OB_FENCE);
+        }
+      }
+    }
+    if (lp.length) ch.group.add(mesh(this.mat.flat, lp, ln, lc));
+    if (mp.length) ch.group.add(mesh(this.mat.flat, mp, mn, mc));
+    if (bp.length) { const m = mesh(this.mat.roof, bp, bn, bc); ch.group.add(m); }
+
+    // --- alberi ---
+    if (trees.length) {
+      const inst = new THREE.InstancedMesh(this.treeGeo, this.mat.tree, trees.length / 3);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < trees.length; i += 3) {
+        const sc2 = trees[i + 2];
+        q.setFromAxisAngle(up, (i * 0.37) % 6.28); s.set(sc2, sc2 * (0.9 + (i % 5) * 0.06), sc2); p.set(trees[i], 0, trees[i + 1]);
+        m4.compose(p, q, s); inst.setMatrixAt(i / 3, m4);
+        addSeg(trees[i], trees[i + 1], trees[i], trees[i + 1], OB_TREE, 0.35 * sc2);
+      }
+      inst.castShadow = false;
+      ch.group.add(inst);
+    }
+    ch.group.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); } });
+    this.scene.add(ch.group);
+    this.chunks.set(key, ch);
+  }
+
+  // ---- interrogazioni ----
+  // Collisione di un corpo fatto da una fila di cerchi (la sagoma del mezzo). Sposta il corpo fuori dagli ostacoli
+  // e restituisce il contatto più forte {nx, nz, depth, type, off}. A piedi muri, recinzioni e rottami si scavalcano.
+  collide(body, mode) {
+    const offs = body.hitOffs || [0], r = body.hitR ?? body.radius;
+    const h = body.h || 0, fx = Math.sin(h), fz = -Math.cos(h);
+    let strongest = null;
+    body.vaultHit = false;
+    for (const off of offs) {
+      const c = { x: body.x + fx * off, z: body.z + fz * off, radius: r };
+      const ox = c.x, oz = c.z;
+      const hit = this.collideCircle(c, mode, body);
+      if (hit) { body.x += c.x - ox; body.z += c.z - oz; hit.off = off; if (!strongest || hit.depth > strongest.depth) strongest = hit; }
+    }
+    return strongest;
+  }
+  collideCircle(c, mode, body) {
+    const r = c.radius;
+    let strongest = null;
+    const a0 = Math.floor((c.x - r) / CELL), a1 = Math.floor((c.x + r) / CELL);
+    const b0 = Math.floor((c.z - r) / CELL), b1 = Math.floor((c.z + r) / CELL);
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+      const l = this.grid.get(cellKey(a, b)); if (!l) continue;
+      for (let i = 0; i < l.length; i += 2) {
+        const seg = l[i].segs[l[i + 1]];
+        const t = seg[4];
+        if (mode === 'foot' && (t === OB_FENCE || t === OB_WALL)) {
+          if (body && this.touches(c, seg, r)) body.vaultHit = true;
+          continue;
+        }
+        const hit = this.pushOut(c, seg[0], seg[1], seg[2], seg[3], r + seg[5]);
+        if (hit && (!strongest || hit.depth > strongest.depth)) { strongest = hit; hit.type = t; }
+      }
+    }
+    for (const d of this.dynamic) {
+      if (mode === 'foot') { if (body && Math.hypot(c.x - d.x, c.z - d.z) < r + d.r) body.vaultHit = true; continue; }
+      const hit = this.pushOut(c, d.x, d.z, d.x, d.z, r + d.r);
+      if (hit && (!strongest || hit.depth > strongest.depth)) { strongest = hit; hit.type = OB_WRECK; }
+    }
+    return strongest;
+  }
+  touches(c, seg, r) {
+    const dx = seg[2] - seg[0], dz = seg[3] - seg[1], L2 = dx * dx + dz * dz;
+    let t = L2 > 0 ? ((c.x - seg[0]) * dx + (c.z - seg[1]) * dz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return Math.hypot(c.x - seg[0] - dx * t, c.z - seg[1] - dz * t) < r + 0.3;
+  }
+  pushOut(body, x0, z0, x1, z1, R) {
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz;
+    let t = L2 > 0 ? ((body.x - x0) * dx + (body.z - z0) * dz) / L2 : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const px = x0 + dx * t, pz = z0 + dz * t;
+    let ox = body.x - px, oz = body.z - pz;
+    const d2 = ox * ox + oz * oz;
+    if (d2 >= R * R) return null;
+    let d = Math.sqrt(d2);
+    if (d < 1e-4) { ox = -dz; oz = dx; d = Math.hypot(ox, oz) || 1; }
+    const nx = ox / d, nz = oz / d, depth = R - d;
+    body.x += nx * depth; body.z += nz * depth;
+    return { nx, nz, depth };
+  }
+  // Superficie sotto un punto
+  surface(x, z) {
+    const l = this.roadGrid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+    let best = null;
+    if (l) for (let i = 0; i < l.length; i += 2) {
+      const rd = l[i].roads[l[i + 1]], p = rd.pts, hw = rd.w / 2 + 0.6;
+      for (let k = 0; k + 3 < p.length; k += 2) {
+        const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L2 = dx * dx + dz * dz || 1;
+        let t = ((x - p[k]) * dx + (z - p[k + 1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const d = Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t);
+        if (d < hw && (!best || rd.cls < best.cls)) best = { cls: rd.cls, flags: rd.flags, surf: rd.surf, dirx: dx, dirz: dz };
+      }
+    }
+    if (best) return { road: best.cls <= 9, path: best.cls > 9, cls: best.cls, flags: best.flags, surf: best.surf || 0, water: false, dirx: best.dirx, dirz: best.dirz };
+    // acqua?
+    const ch = this.chunks.get(chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
+    let water = false;
+    if (ch) for (const w of ch.water) {
+      if (w.line) {
+        const p = w.line;
+        for (let k = 0; k + 3 < p.length && !water; k += 2) {
+          const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L2 = dx * dx + dz * dz || 1;
+          let t = ((x - p[k]) * dx + (z - p[k + 1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+          if (Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t) < w.w / 2) water = true;
+        }
+      } else if (x >= w.minx && x <= w.maxx && z >= w.minz && z <= w.maxz && pointInPoly(x, z, w.pts)) water = true;
+      if (water) break;
+    }
+    return { road: false, path: false, cls: 0, flags: 0, surf: water ? 'water' : 'off', water };
+  }
+  // Linea di vista libera da edifici (per mirare)
+  lineOfSight(x0, z0, x1, z1) {
+    const steps = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 6);
+    const probe = { x: 0, z: 0, radius: 0.1 };
+    for (let s = 1; s < steps; s++) {
+      probe.x = x0 + (x1 - x0) * s / steps; probe.z = z0 + (z1 - z0) * s / steps;
+      const l = this.grid.get(cellKey(Math.floor(probe.x / CELL), Math.floor(probe.z / CELL)));
+      if (!l) continue;
+      for (let i = 0; i < l.length; i += 2) { const seg = l[i].segs[l[i + 1]]; if (seg[4] !== OB_BUILDING) continue; const px = probe.x, pz = probe.z; if (this.pushOut(probe, seg[0], seg[1], seg[2], seg[3], 1.5)) return false; probe.x = px; probe.z = pz; }
+    }
+    return true;
+  }
+}
+
+function pointInPoly(x, z, p) {
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function mesh(mat, p, n, c, uv) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  return new THREE.Mesh(g, mat);
+}
+function ribbon(pts, w, y, col, P, N, C, joints) {
+  const hw = w / 2;
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const x0 = pts[i], z0 = pts[i + 1], x1 = pts[i + 2], z1 = pts[i + 3];
+    const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue;
+    const ox = (-dz / L) * hw, oz = (dx / L) * hw;
+    P.push(x0 + ox, y, z0 + oz, x1 + ox, y, z1 + oz, x1 - ox, y, z1 - oz, x0 + ox, y, z0 + oz, x1 - ox, y, z1 - oz, x0 - ox, y, z0 - oz);
+    for (let k = 0; k < 6; k++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
+  }
+  if (joints && hw > 1) {
+    const S = 8;
+    for (let i = 2; i < pts.length - 2; i += 2) {
+      const x = pts[i], z = pts[i + 1];
+      for (let s = 0; s < S; s++) {
+        const a0 = (s / S) * Math.PI * 2, a1 = ((s + 1) / S) * Math.PI * 2;
+        P.push(x, y, z, x + Math.cos(a1) * hw, y, z + Math.sin(a1) * hw, x + Math.cos(a0) * hw, y, z + Math.sin(a0) * hw);
+        for (let k = 0; k < 3; k++) { N.push(0, 1, 0); C.push(col.r, col.g, col.b); }
+      }
+    }
+  }
+}
+function dashes(pts, y, P, N, C) {
+  let acc = 0;
+  for (let i = 0; i + 3 < pts.length; i += 2) {
+    const x0 = pts[i], z0 = pts[i + 1], dx = pts[i + 2] - x0, dz = pts[i + 3] - z0, L = Math.hypot(dx, dz); if (L < 0.01) continue;
+    const ux = dx / L, uz = dz / L, ox = -uz * 0.09, oz = ux * 0.09;
+    for (let s = (6 - (acc % 6)) % 6; s < L; s += 6) {
+      const e = Math.min(L, s + 3);
+      const ax = x0 + ux * s, az = z0 + uz * s, bx = x0 + ux * e, bz = z0 + uz * e;
+      P.push(ax + ox, y, az + oz, bx + ox, y, bz + oz, bx - ox, y, bz - oz, ax + ox, y, az + oz, bx - ox, y, bz - oz, ax - ox, y, az - oz);
+      for (let k = 0; k < 6; k++) { N.push(0, 1, 0); C.push(0.92, 0.92, 0.88); }
+    }
+    acc += L;
+  }
+}
+function railPair(pts, off, y, col, P, N, C) {
+  for (const side of [-1, 1]) {
+    const shifted = [];
+    for (let i = 0; i < pts.length; i += 2) {
+      const j = i + 2 < pts.length ? i : i - 2;
+      const dx = pts[j + 2] - pts[j], dz = pts[j + 3] - pts[j + 1], L = Math.hypot(dx, dz) || 1;
+      shifted.push(pts[i] - (dz / L) * off * side, pts[i + 1] + (dx / L) * off * side);
+    }
+    ribbon(shifted, 0.12, y, col, P, N, C, false);
+  }
+}
+function wallQuad(x0, z0, x1, z1, h, col, P, N, C) {
+  const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
+  P.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, 0, z0, x1, h, z1, x0, h, z0);
+  for (let k = 0; k < 6; k++) { N.push(nx, 0, nz); C.push(col.r, col.g, col.b); }
+}
+function scatterTrees(pts, areaPer, out, seed) {
+  let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
+  for (let i = 0; i < pts.length; i += 2) { minx = Math.min(minx, pts[i]); maxx = Math.max(maxx, pts[i]); minz = Math.min(minz, pts[i + 1]); maxz = Math.max(maxz, pts[i + 1]); }
+  let A = 0; for (let i = 0, n = pts.length; i < n; i += 2) { const j = (i + 2) % n; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
+  const count = Math.min(400, Math.floor(Math.abs(A / 2) / areaPer));
+  let s = (seed >>> 0) || 1;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
+    const x = minx + rnd() * (maxx - minx), z = minz + rnd() * (maxz - minz);
+    if (!pointInPoly(x, z, pts)) continue;
+    out.push(x, z, 0.8 + rnd() * 0.7); i++;
+  }
+}
+function makeTreeGeometry() {
+  const trunk = new THREE.CylinderGeometry(0.18, 0.25, 2.4, 5); trunk.translate(0, 1.2, 0);
+  const crown = new THREE.IcosahedronGeometry(2.2, 0); crown.translate(0, 4.2, 0);
+  const paint = (g, hex) => { const c = new THREE.Color(hex); const a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(c.r, c.g, c.b); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); };
+  const t = trunk.toNonIndexed(), c = crown.toNonIndexed();
+  paint(t, 0x6b4a2f); paint(c, 0x3f7a35);
+  const g = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const a = t.attributes[name].array, b = c.attributes[name].array;
+    const m = new Float32Array(a.length + b.length); m.set(a); m.set(b, a.length);
+    g.setAttribute(name, new THREE.BufferAttribute(m, 3));
+  }
+  return g;
+}

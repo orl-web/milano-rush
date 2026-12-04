@@ -1,0 +1,169 @@
+# Milano Rush (nome provvisorio, non verificato)
+
+**Gioca subito: https://orl-web.github.io/milano-rush/**
+
+Funziona nel browser su computer, telefono e tablet (Chrome, Edge, Safari, Firefox). Non serve installare niente, ma puoi anche scaricarlo come app.
+
+Corse nelle strade vere di Milano, ricostruite da OpenStreetMap. Niente checkpoint: c'è solo una freccia con la distanza dal traguardo. La strada la scegli tu, il traffico fa il resto. Quando il tuo mezzo si distrugge passi al successivo (auto → moto → onewheel → a piedi). A piedi puoi tagliare per parchi e vialetti, scavalcare muri, recinzioni e auto ferme, e sparare agli avversari.
+
+Il traffico ha tre caratteri: circa 8 auto su 10 rispettano le regole (si fermano al rosso, danno la precedenza ai pedoni, rallentano agli incroci e si fermano se arrivano da una strada minore); i taxi seguono poche regole, sorpassano in contromano e si fermano a caso con le 4 frecce; chi ha fretta va al doppio della velocità, sorpassa in contromano e a volte passa col rosso. Sui marciapiedi camminano i pedoni (alcuni corrono) che attraversano ogni tanto. Negli incroci ci sono i **selettori di veicolo**: se sei a piedi ci passi sopra e ricevi un mezzo a caso (auto, moto o onewheel).
+
+In città trovi anche semafori reali (presi da OpenStreetMap), tram articolati sui binari veri, auto e furgoni in doppia fila con le 4 frecce e rider delivery in bici che vanno anche contromano e attraversano all'improvviso. Il fondo stradale (asfalto, lastre, pavé, sterrato) e i danni presi cambiano la guida. La mappa della città (tasto M) mostra le gare sbloccate; il resto è coperto dalla nebbia finché non lo esplori.
+
+## Scaricare il gioco e salvare i progressi
+
+- **Installarlo come app**: apri il link e nel menu, sotto «App e salvataggi», tocca **📲 Installa il gioco**.
+  - Android, Windows, Mac e Linux con Chrome o Edge: compare la richiesta di installazione. In alternativa usa il menu del browser e «Installa app» o «Aggiungi a schermata Home».
+  - iPhone e iPad: apri il link con Safari, tocca Condividi e poi «Aggiungi alla schermata Home».
+  - L'app si apre a schermo intero, con la sua icona, e si aggiorna da sola quando pubblico una nuova versione.
+- **Giocare offline**: tocca **📥 Scarica Milano per l'offline** (circa 50 MB, una volta sola). Dopo il gioco funziona anche senza connessione. Senza questo passo restano disponibili offline solo i quartieri che hai già visitato.
+- **Salvataggio**: i progressi (monete, livello, mezzi, traguardi, gare sbloccate, record, mappa scoperta) si salvano da soli sul dispositivo.
+  - Per continuare su un altro dispositivo, tocca **💾 Esporta salvataggio**: scarichi un file `.json`. Mandalo all'altro dispositivo (mail, chat, cloud) e lì tocca **📂 Importa salvataggio**.
+  - Se cancelli i dati del sito dal browser, il salvataggio si perde: esportalo ogni tanto per averne una copia.
+
+## Modalità
+
+- **Gara**: dal menu scegli una gara sbloccata e il mezzo di partenza.
+- **Esplora la città**: giro libero per tutta Milano con il mezzo scelto. La nebbia della mappa si dirada dove passi; avvicinandoti alla partenza di una gara ancora nascosta la scopri. Sui segnaposto delle gare premi Invio per partire.
+
+Su strada trovi cantieri: tratti chiusi con barriere, coni, scavo, ruspa e cartelli «Lavori in corso» e «Deviazione». Auto, moto e onewheel devono girare intorno (in gara la deviazione allunga il giro in auto al massimo del 20%), a piedi le barriere si scavalcano. Sulla mappa i cantieri sono quadratini rossi. Marciapiedi rialzati di 14 cm con il cordolo separano i pedoni dal manto stradale.
+
+## Progressione
+
+- **Monete e livelli**: ogni gara paga in base alla posizione (le gare più avanzate pagano di più), con bonus se non distruggi mezzi, se vinci partendo a piedi, se rimonti dopo aver perso due mezzi, se fai il record, se colpisci gli avversari, usi i selettori o fai drift con turbo. In Esplora ogni gara scoperta vale 200 monete. Le monete danno anche esperienza: salendo di livello si sbloccano nuovi modelli.
+- **Garage**: per ogni tipo di mezzo puoi scegliere il modello:
+  - auto: Utilitaria, Berlina, Microcar elettrica, SUV, Furgone, Muscle car (la migliore per il drift), Rally (va forte su pavé e sterrato), Sportiva;
+  - moto: Scooter, Naked, Enduro (sterrato, binari e pavé), Chopper (robusta), Supersportiva;
+  - leggeri: Onewheel, Monopattino, Skate elettrico, Bici da città, Cargo bike (robustissima), E-bike.
+  Ognuno ha velocità, ripresa, manovrabilità e resistenza diverse. Ci sono anche 5 potenziamenti per tipo di mezzo (motore, ripresa, freni, assetto, carrozzeria), con 3 livelli ciascuno.
+- **Traguardi**: 21 obiettivi (prima vittoria, vittoria senza graffi, Fenice, Gambe d'oro, Demolitore, Fulmine, Cartografo, Di traverso, Re del traverso, Buche di Milano, Autosalone…) con ricompensa in monete, e una pagina di statistiche.
+- Gli avversari usano modelli e potenziamenti a caso, più forti nelle gare più avanzate.
+
+## Avviare il gioco
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Poi apri http://localhost:5191 nel browser.
+
+Per provarlo dal telefono in casa, collega il telefono alla stessa rete Wi-Fi del computer e apri l'indirizzo «Network» che `npm run dev` scrive nel terminale (per esempio http://192.168.1.95:5191). Se il telefono non si collega, Windows potrebbe bloccare Node.js: in «Sicurezza di Windows → Firewall → Consenti app attraverso il firewall» abilita Node.js per le reti private.
+
+La versione online si pubblica da sola su GitHub Pages a ogni modifica del ramo `main` (vedi `.github/workflows/deploy.yml`). Per provare in locale la versione pubblicata, con app installabile e gioco offline:
+
+```powershell
+npm run build
+```
+
+```powershell
+npm run preview
+```
+
+## Comandi
+
+| Tasto | Azione |
+|---|---|
+| W / ↑ | gas (a piedi: corri) |
+| S / ↓ | freno / retromarcia |
+| A D / ← → | sterzo |
+| Spazio | freno a mano e **drift** (in auto e in moto), **spara** (a piedi) |
+| Shift | scatto (a piedi) |
+| R | rimettiti in strada (costa 1,2 s) |
+| M | mappa della città |
+| Invio | in Esplora, sul segnaposto: inizia la gara |
+| C | cambia camera (dietro, alta, dall'alto) |
+| Esc | pausa |
+
+### Controller
+
+Funziona con i controller Xbox, PlayStation e quelli generici che il browser riconosce (collegati via USB o Bluetooth). Premi un pulsante qualsiasi per attivarlo.
+
+| Pulsante | Azione |
+|---|---|
+| RT (R2) | gas, analogico (a piedi: corri) |
+| LT (L2) | freno / retromarcia, analogico |
+| Levetta sinistra o croce | sterzo |
+| A (✕) o RB (R1) | freno a mano e **drift**, **spara** (a piedi) |
+| X (□) o click della levetta | scatto (a piedi) |
+| LB (L1) | rimettiti in strada |
+| Y (△) | cambia camera; in Esplora, sul segnaposto: inizia la gara |
+| View / Back (Share) | mappa della città |
+| Start / Menu (Options) | pausa |
+
+Nei menu la croce o la levetta spostano la selezione (bordo giallo), A conferma, B torna indietro. Sulle tendine (avversari, traffico, ombre) sinistra e destra cambiano il valore. Il controller vibra su urti, buche, turbo e quando perdi il mezzo, se il browser lo supporta (Chrome ed Edge sì).
+
+### Telefono e tablet
+
+Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIFT** (a piedi diventa ✹ e spara). In alto a destra ci sono pausa, mappa, camera e ↺ rimettiti in strada. In Esplora, vicino a un segnaposto, compare il pulsante «▶ Gara». Velocità, vita e mezzi rimasti stanno in alto a sinistra, così i pollici non li coprono. Se colleghi un controller, i pulsanti a schermo spariscono.
+
+## Regole
+
+- Tutti partono dallo stesso punto e arrivano allo stesso traguardo (5 gare reali: Centrale → Darsena, Duomo → Città Studi, San Siro → Castello, Gae Aulenti → Porta Romana, Arco della Pace → Duomo).
+- Auto: 100 punti vita. Moto: 45 e più fragile. Onewheel: 28, lenta ma va sui marciapiedi a piena velocità. A piedi non muori: se ti investono o ti colpiscono resti stordito per qualche secondo (poi 1,5 s di immunità).
+- Le hitbox seguono la sagoma del mezzo (una fila di cerchi lungo la carrozzeria).
+- Fondo: il pavé riduce aderenza e sterzo e fa vibrare la camera; moto e onewheel scivolano sui binari del tram. Più danni prendi, meno sterza il mezzo e più tira da un lato (l'HUD mostra «guida %»).
+- Gare a sblocco: si parte da Arco della Pace → Duomo; arrivando tra i primi 3 si sblocca la gara successiva e la nebbia si dirada. Record e zone scoperte restano salvati nel browser.
+- I danni arrivano dagli urti contro edifici, muri, traffico e avversari, e dai proiettili. Finire in un Naviglio rovina il mezzo.
+- Nei primi 5 secondi di gara gli urti non fanno danni.
+- **Drift**: in curva tieni premuto Spazio con il gas, poi lascialo e dosa lo sterzo per restare di traverso. Più dura il drift, più forte è il turbo quando finisce (azzurro, arancione, viola). Se sbatti durante il drift perdi la carica.
+- **Effetti sulla strada**: segni delle gomme, fumo sull'asfalto, polvere su sterrato ed erba, schizzi nell'acqua, luci dei freni, camera che si allarga con la velocità e col turbo.
+- **Insidie dell'asfalto**: buche (sobbalzo, rallentano e danneggiano, soprattutto i mezzi leggeri), pozzanghere (si scivola) e tombini (piccolo sobbalzo), sparse a caso lungo le strade.
+- In auto e in moto non si spara: la pistola si usa solo a piedi.
+
+## Mappa: come è stata importata
+
+I dati arrivano dall'estratto OpenStreetMap di Geofabrik per l'Italia Nord-Ovest. Da lì si ritaglia il Comune di Milano: 95.000 edifici, 4.000 km di strade per le auto, 8.900 km percorribili a piedi, parchi, acqua, Navigli, binari, muri e recinzioni.
+
+Per rifare l'importazione (per esempio per aggiornare la mappa):
+
+```powershell
+curl.exe -L -o data/nord-ovest.osm.pbf https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf
+```
+
+```powershell
+node --max-old-space-size=8192 tools/extract-milano.mjs
+```
+
+```powershell
+0..3 | ForEach-Object { $r = $_; 0..3 | ForEach-Object { node tools/convert-tile.mjs $r $_ } }
+```
+
+```powershell
+node --max-old-space-size=8192 tools/merge-chunks.mjs; node --max-old-space-size=8192 tools/build-graph.mjs; node --max-old-space-size=8192 tools/build-extras.mjs
+```
+
+Il risultato va in `public/map/`: `chunks/` contiene i quadrati da 400 m, `graph.bin` il grafo stradale, `tram.bin` la rete del tram e `signals.json` semafori e fermate.
+
+Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». È già scritta nel menu. I file in `public/map/` sono derivati da OpenStreetMap e sono distribuiti con la stessa licenza [ODbL](https://opendatacommons.org/licenses/odbl/). Per rifarli serve l'estratto `.osm.pbf` (circa 570 MB), che non è nel repository: si scarica con il primo comando qui sopra.
+
+## Struttura
+
+| File | Cosa fa |
+|---|---|
+| `src/main.js` | menu, gara, camera, urti tra veicoli, proiettili, HUD |
+| `src/world.js` | caricamento dei quartieri, edifici, strade, alberi, collisioni |
+| `src/graph.js` | grafo stradale e ricerca del percorso (A*) |
+| `src/racer.js` | fisica dei mezzi, catena auto → moto → piedi, sparo, bot |
+| `src/traffic.js` | traffico, doppia fila con 4 frecce, rider delivery |
+| `src/signals.js` | semafori agli incroci veri |
+| `src/trams.js` | tram articolati sui binari |
+| `src/citymap.js` | mappa con nebbia, gare sbloccate, salvataggi |
+| `src/pads.js` | selettori di veicolo agli incroci |
+| `src/roadworks.js` | cantieri, strade chiuse e deviazioni |
+| `src/progression.js` | modelli, potenziamenti, monete, livelli, traguardi |
+| `src/garage.js` | schermate Garage e Traguardi |
+| `src/app.js` | installazione come app, download per l'offline, esporta e importa salvataggio |
+| `public/sw.js` | service worker: tiene in memoria il gioco e la mappa per giocare offline |
+| `src/gamepad.js` | controller: comandi, vibrazione e navigazione dei menu |
+| `src/effects.js` | segni delle gomme, fumo, polvere, turbo, buche, pozzanghere e tombini |
+| `src/assets.js` | modelli 3D low-poly (auto, moto, persone, bus, taxi, traguardo) |
+| `src/config.js` | numeri di gioco: velocità, punti vita, gare, traffico |
+| `tools/` | importazione della mappa da OpenStreetMap, icone dell'app (`make-icons.mjs`) |
+
+## Debug
+
+Dalla console del browser: `__game.step(600)` fa avanzare la simulazione di 10 secondi anche a finestra nascosta.

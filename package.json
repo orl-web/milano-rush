@@ -1,0 +1,21 @@
+{
+  "name": "milano-rush",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5191 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "extract": "node tools/extract-milano.mjs",
+    "convert": "node tools/convert-tiles.mjs",
+    "graph": "node tools/build-graph.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "pbf": "4.0.1",
+    "vite": "5.4.11"
+  }
+}
