@@ -3,7 +3,7 @@
 // Output: data/parts/tile_r_c/<cx>_<cz>.json  +  data/parts/tile_r_c/_stats.json
 // Formato chunk:
 //   b: [[altezza, quotaMin, id, x0,z0, x1,z1, ...]]           edifici (anello esterno)
-//   r: [[classe, larghezza, flags, x0,z0, x1,z1, ...]]        strade (flags: 1 auto, 2 piedi, 4 senso unico, 8 senso unico inverso, 16 tram, 32 ponte)
+//   r: [[classe, larghezza, flags, x0,z0, x1,z1, ...]]        strade (flags: 1 auto, 2 piedi, 4 senso unico, 8 senso unico inverso, 16 tram, 32 ponte, 64 passaggio sotto un edificio)
 //   a: [[tipo, x0,z0, ...]]                                   aree
 //   l: [[tipo, larghezza, x0,z0, ...]]                        linee (canali, binari, muri)
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -88,7 +88,7 @@ for (const el of raw.elements) {
       const ak = areaKind(t);
       if (t.area === 'yes' && ak) { addPolygon(ak, p, 'a', [ak]) ? stats.areas++ : skip('area degenere'); continue; }
       if (!info) { skip(`strada esclusa (${t.highway}${t.tunnel ? ' tunnel' : ''})`); continue; }
-      const flags = (info.car ? 1 : 0) | (info.foot ? 2 : 0) | (info.oneway === 1 ? 4 : 0) | (info.oneway === -1 ? 8 : 0) | (info.tram ? 16 : 0) | (info.bridge ? 32 : 0);
+      const flags = (info.car ? 1 : 0) | (info.foot ? 2 : 0) | (info.oneway === 1 ? 4 : 0) | (info.oneway === -1 ? 8 : 0) | (info.tram ? 16 : 0) | (info.bridge ? 32 : 0) | (info.passage ? 64 : 0);
       const d = densify(p);
       for (let i = 2; i < d.length; i += 2) stats.roadKm += Math.hypot(d[i] - d[i - 2], d[i + 1] - d[i - 1]) / 1000;
       for (const [k, piece] of splitByChunk(d)) { getChunk(k).r.push([info.cls, info.w, flags, info.surf, ...piece]); stats.roadPieces++; }

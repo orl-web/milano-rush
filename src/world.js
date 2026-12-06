@@ -128,6 +128,13 @@ export class World {
     // --- edifici ---
     const wp = [], wn = [], wc = [], wuv = [], rp = [], rn = [], rc = [];
     const col = new THREE.Color();
+    // passaggi sotto gli edifici (androni, portici): dove una di queste strade attraversa un muro, il muro ha un varco ad arco
+    const passSegs = [];
+    for (const rd of data.r) {
+      if (!(rd[2] & 64)) continue;
+      const w = rd[1], p = rd.slice(4);
+      for (let k = 0; k + 3 < p.length; k += 2) passSegs.push([p[k], p[k + 1], p[k + 2], p[k + 3], w / 2 + 0.7]);
+    }
     for (const b of data.b) {
       const h = b[0], minH = b[1], id = b[2];
       let pts = b.slice(3);
@@ -151,11 +158,43 @@ export class World {
         const nx = dz / L, nz = -dx / L;
         const shade = 0.82 + 0.18 * Math.abs(nx * 0.6 + nz * 0.8);
         const r = col.r * shade, g = col.g * shade, bl = col.b * shade;
-        const u1 = L / 4, v0 = minH / 3.3, v1 = h / 3.3;
-        wp.push(x0, minH, z0, x1, minH, z1, x1, h, z1, x0, minH, z0, x1, h, z1, x0, h, z0);
-        for (let k = 0; k < 6; k++) { wn.push(nx, 0, nz); wc.push(r, g, bl); }
-        wuv.push(0, v0, u1, v0, u1, v1, 0, v0, u1, v1, 0, v1);
-        if (minH < 2) addSeg(x0, z0, x1, z1, OB_BUILDING);
+        // pezzi del muro: [t0, t1, aperto?] lungo il lato (t da 0 a 1)
+        let pieces = [[0, 1, false]];
+        if (minH < 2 && passSegs.length) {
+          const gaps = [];
+          for (const s of passSegs) {
+            const t = segCross(x0, z0, x1, z1, s[0], s[1], s[2], s[3]);
+            if (t === null) continue;
+            // larghezza del varco misurata lungo il muro (la strada può attraversarlo di sbieco)
+            const sx = s[2] - s[0], sz = s[3] - s[1], sl = Math.hypot(sx, sz) || 1;
+            const sin = Math.abs((dx * sz - dz * sx) / (L * sl)) || 1;
+            const half = Math.min(L / 2, s[4] / Math.max(0.35, sin)) / L;
+            gaps.push([Math.max(0, t - half), Math.min(1, t + half)]);
+          }
+          if (gaps.length) {
+            gaps.sort((a, b) => a[0] - b[0]);
+            pieces = []; let cur = 0;
+            for (const [g0, g1] of gaps) { if (g0 > cur) pieces.push([cur, g0, false]); if (g1 > cur) { pieces.push([Math.max(cur, g0), g1, true]); cur = g1; } }
+            if (cur < 1) pieces.push([cur, 1, false]);
+          }
+        }
+        const archH = Math.min(4.2, h * 0.7); // altezza del varco
+        for (const [t0, t1, open] of pieces) {
+          if (t1 - t0 < 1e-3) continue;
+          const ax = x0 + dx * t0, az = z0 + dz * t0, bx = x0 + dx * t1, bz = z0 + dz * t1;
+          const y0 = open ? Math.max(minH, archH) : minH;
+          const u0 = (L * t0) / 4, u1 = (L * t1) / 4, v0 = y0 / 3.3, v1 = h / 3.3;
+          wp.push(ax, y0, az, bx, y0, bz, bx, h, bz, ax, y0, az, bx, h, bz, ax, h, az);
+          for (let k = 0; k < 6; k++) { wn.push(nx, 0, nz); wc.push(r, g, bl); }
+          wuv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+          if (open) {
+            // intradosso del varco (il "soffitto" dell'androne) e pilastri ai lati
+            const ix = -nx * 1.2, iz = -nz * 1.2;
+            wp.push(ax, archH, az, ax + ix, archH, az + iz, bx + ix, archH, bz + iz, ax, archH, az, bx + ix, archH, bz + iz, bx, archH, bz);
+            for (let k = 0; k < 6; k++) { wn.push(0, -1, 0); wc.push(r * 0.6, g * 0.6, bl * 0.6); }
+            wuv.push(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+          } else if (minH < 2) addSeg(ax, az, bx, bz, OB_BUILDING);
+        }
       }
       // tetto
       const contour = []; for (let i = 0; i < n; i++) contour.push(new THREE.Vector2(pts[i * 2], pts[i * 2 + 1]));
@@ -238,7 +277,7 @@ export class World {
         return false;
       };
       for (const rd of ch.roads) {
-        if (rd.cls < 3 || rd.cls > 8 || (rd.flags & 32)) continue;
+        if (rd.cls < 3 || rd.cls > 8 || (rd.flags & 96)) continue; // niente marciapiedi sui ponti e sotto gli edifici
         const sw = rd.cls <= 5 ? 2.6 : 1.9, hw = rd.w / 2, p = rd.pts;
         for (let i = 0; i + 3 < p.length; i += 2) {
           const x0 = p[i], z0 = p[i + 1], dx = p[i + 2] - x0, dz = p[i + 3] - z0, L = Math.hypot(dx, dz);
@@ -432,6 +471,14 @@ export class World {
   }
 }
 
+// punto (0..1 lungo il primo segmento) in cui due segmenti si incrociano, oppure null
+function segCross(ax, az, bx, bz, cx, cz, dx2, dz2) {
+  const rx = bx - ax, rz = bz - az, sx = dx2 - cx, sz = dz2 - cz;
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((cx - ax) * sz - (cz - az) * sx) / den, u = ((cx - ax) * rz - (cz - az) * rx) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
 function pointInPoly(x, z, p) {
   let inside = false;
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {

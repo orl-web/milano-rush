@@ -6,7 +6,7 @@
 //   archi  Int32[nArchi*5]        a, b, flags | (classe<<8), offsetGeom, lunghezzaGeom (in punti)
 //   lungh  Float32[nArchi]        lunghezza in metri
 //   geom   Float32[nPunti*2]      polilinee degli archi (da a verso b)
-// flags: 1 auto, 2 piedi, 4 senso unico (solo a->b), 16 tram, 32 ponte
+// flags: 1 auto, 2 piedi, 4 senso unico (solo a->b), 16 tram, 32 ponte, 64 passaggio sotto un edificio
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +57,7 @@ for (const w of ways) {
     if (info.oneway === -1) { const rev = []; for (let k = pts.length - 2; k >= 0; k -= 2) rev.push(pts[k], pts[k + 1]); pts = rev; [a, b] = [b, a]; }
     let len = 0; for (let k = 2; k < pts.length; k += 2) len += Math.hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]);
     if (a !== b && len > 0.2) {
-      const flags = (info.car ? 1 : 0) | (info.foot ? 2 : 0) | (info.oneway ? 4 : 0) | (info.tram ? 16 : 0) | (info.bridge ? 32 : 0);
+      const flags = (info.car ? 1 : 0) | (info.foot ? 2 : 0) | (info.oneway ? 4 : 0) | (info.tram ? 16 : 0) | (info.bridge ? 32 : 0) | (info.passage ? 64 : 0);
       edges.push(a, b, flags | (info.cls << 8), geom.length / 2, pts.length / 2);
       lengths.push(len);
       geom.push(...pts);

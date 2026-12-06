@@ -140,6 +140,8 @@ node --max-old-space-size=8192 tools/extract-milano.mjs
 node --max-old-space-size=8192 tools/merge-chunks.mjs; node --max-old-space-size=8192 tools/build-graph.mjs; node --max-old-space-size=8192 tools/build-extras.mjs
 ```
 
+Le strade che passano sotto un edificio (androni e portici: `tunnel=building_passage` o `covered` in OpenStreetMap) sono incluse: nel gioco il muro del palazzo ha un varco con l'architrave e si passa sotto in auto, in moto o a piedi.
+
 Il risultato va in `public/map/`: `chunks/` contiene i quadrati da 400 m, `graph.bin` il grafo stradale, `tram.bin` la rete del tram e `signals.json` semafori e fermate.
 
 Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». È già scritta nel menu. I file in `public/map/` sono derivati da OpenStreetMap e sono distribuiti con la stessa licenza [ODbL](https://opendatacommons.org/licenses/odbl/). Per rifarli serve l'estratto `.osm.pbf` (circa 570 MB), che non è nel repository: si scarica con il primo comando qui sopra.

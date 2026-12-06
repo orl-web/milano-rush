@@ -23,7 +23,9 @@ export const CAR_CLASSES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9]);
 export function roadInfo(t) {
   const cls = ROAD_CLASS[t.highway];
   if (!cls) return null;
-  if (t.tunnel && t.tunnel !== 'no') return null;
+  // i passaggi sotto gli edifici (androni, portici) restano: sono strade vere che passano sotto un palazzo
+  const passage = t.tunnel === 'building_passage' || t.tunnel === 'covered' || (t.covered === 'yes' && !(t.tunnel && t.tunnel !== 'no'));
+  if (t.tunnel && t.tunnel !== 'no' && !passage) return null;
   if (t.layer && Number(t.layer) < 0) return null;
   if (t.area === 'yes') return null;
   let w = ROAD_WIDTH[cls];
@@ -39,7 +41,7 @@ export function roadInfo(t) {
   if (t.oneway === '-1' || t.oneway === 'reverse') oneway = -1;
   if (t.oneway === 'no') oneway = 0;
   const tram = t.railway === 'tram' || t['embedded_rails'] === 'tram';
-  return { cls, w: Math.round(w * 10) / 10, car, foot, oneway, tram, bridge: !!(t.bridge && t.bridge !== 'no'), surf: surfaceCode(t.surface, cls) };
+  return { cls, w: Math.round(w * 10) / 10, car, foot, oneway, tram, bridge: !!(t.bridge && t.bridge !== 'no'), passage, surf: surfaceCode(t.surface, cls) };
 }
 
 // ---- edifici ----
