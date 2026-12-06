@@ -31,7 +31,7 @@ export const VEHICLES = {
   },
   onewheel: {
     name: 'Onewheel', icon: '🛹', length: 1.05, width: 0.5, mass: 95, hp: 28,
-    maxSpeed: 13, accel: 9, brake: 14, reverse: 3, turn: 3.8, grip: 10, drift: 4, offroad: 0.8, path: 1, damageTaken: 1, rails: 0.5,
+    maxSpeed: 15.7, accel: 9, brake: 14, reverse: 3, turn: 3.8, grip: 10, drift: 4, offroad: 0.8, path: 1, damageTaken: 1, rails: 0.5,
     camDist: 5.8, camHeight: 2.6, route: 'foot',
   },
   foot: {

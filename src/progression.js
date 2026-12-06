@@ -23,11 +23,11 @@ export const MODELS = {
   },
   onewheel: {
     onewheel: { name: 'Onewheel', desc: 'Una ruota sola: marciapiedi e scorciatoie', price: 0, level: 1, mesh: { kind: 'onewheel' } },
-    monopattino: { name: 'Monopattino', desc: 'Scatto rapido, sterza tantissimo', price: 350, level: 1, maxSpeed: 12, accel: 11, turn: 4.4, hp: 22, length: 1.1, mesh: { kind: 'kickscooter' } },
-    bici: { name: 'Bici da città', desc: 'Più robusta, ottima sullo sterrato', price: 450, level: 2, maxSpeed: 13.5, accel: 8, turn: 3.4, hp: 35, offroad: 0.95, length: 1.7, width: 0.6, mesh: { kind: 'bike' } },
-    eskate: { name: 'Skate elettrico', desc: 'Quattro ruotine e un motore: veloce sul liscio, odia il pavé', price: 600, level: 2, maxSpeed: 15, accel: 9.5, turn: 3.7, hp: 22, length: 0.95, rough: 1.4, mesh: { kind: 'eskate' } },
-    cargo: { name: 'Cargo bike', desc: 'Lenta ma robustissima: le buche non le fanno niente', price: 800, level: 2, maxSpeed: 12.5, accel: 7.5, turn: 3.0, hp: 55, mass: 140, length: 2.3, width: 0.75, damageTaken: 0.8, offroad: 0.9, mesh: { kind: 'bike', cargo: true } },
-    ebike: { name: 'E-bike', desc: 'Bici a pedalata assistita: la più veloce tra le leggere', price: 1300, level: 3, maxSpeed: 16, accel: 10, turn: 3.3, hp: 35, offroad: 0.9, length: 1.75, width: 0.6, mesh: { kind: 'bike', electric: true } },
+    monopattino: { name: 'Monopattino', desc: 'Scatto rapido, sterza tantissimo', price: 350, level: 1, maxSpeed: 14.5, accel: 11, turn: 4.4, hp: 22, length: 1.1, mesh: { kind: 'kickscooter' } },
+    bici: { name: 'Bici da città', desc: 'Più robusta, ottima sullo sterrato', price: 450, level: 2, maxSpeed: 16.3, accel: 8, turn: 3.4, hp: 35, offroad: 0.95, length: 1.7, width: 0.6, mesh: { kind: 'bike' } },
+    eskate: { name: 'Skate elettrico', desc: 'Quattro ruotine e un motore: veloce sul liscio, odia il pavé', price: 600, level: 2, maxSpeed: 18.15, accel: 9.5, turn: 3.7, hp: 22, length: 0.95, rough: 1.4, mesh: { kind: 'eskate' } },
+    cargo: { name: 'Cargo bike', desc: 'Lenta ma robustissima: le buche non le fanno niente', price: 800, level: 2, maxSpeed: 15.1, accel: 7.5, turn: 3.0, hp: 55, mass: 140, length: 2.3, width: 0.75, damageTaken: 0.8, offroad: 0.9, mesh: { kind: 'bike', cargo: true } },
+    ebike: { name: 'E-bike', desc: 'Bici a pedalata assistita: la più veloce tra le leggere', price: 1300, level: 3, maxSpeed: 19.35, accel: 10, turn: 3.3, hp: 35, offroad: 0.9, length: 1.75, width: 0.6, mesh: { kind: 'bike', electric: true } },
   },
 };
 export const DEFAULT_SEL = { car: 'berlina', moto: 'naked', onewheel: 'onewheel' };
