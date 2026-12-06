@@ -49,6 +49,8 @@ export class World {
       flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
       water: new THREE.MeshLambertMaterial({ color: 0x3b7ea1, emissive: 0x0b2030 }),
       tree: new THREE.MeshLambertMaterial({ vertexColors: true }),
+      // cancellate: sbarre verticali disegnate su una piccola texture trasparente (si vede attraverso)
+      fence: new THREE.MeshLambertMaterial({ vertexColors: true, map: fenceTexture(), alphaTest: 0.5, side: THREE.DoubleSide }),
     };
     this.treeGeo = makeTreeGeometry();
     this.available = null;
@@ -181,7 +183,8 @@ export class World {
         for (let i = 0; i < pts.length; i += 2) { minx = Math.min(minx, pts[i]); maxx = Math.max(maxx, pts[i]); minz = Math.min(minz, pts[i + 1]); maxz = Math.max(maxz, pts[i + 1]); }
         ch.water.push({ pts, minx, minz, maxx, maxz });
       }
-      if (kind === 1 || kind === 4 || kind === 8) scatterTrees(pts, kind === 4 ? 90 : 320, trees, (a.length * 7919) | 0);
+      // parchi più alberati (un albero ogni 130 m² invece di 320), boschi fitti
+      if (kind === 1 || kind === 4 || kind === 8) scatterTrees(pts, kind === 4 ? 80 : 320, trees, (a.length * 7919) | 0, kind === 1 ? 130 : 0);
     }
     if (ap.length) ch.group.add(mesh(this.mat.flat, ap, an, ac));
 
@@ -261,7 +264,7 @@ export class World {
     }
 
     // --- linee: canali, binari, muri, recinzioni ---
-    const lp = [], ln = [], lc = [], bp = [], bn = [], bc = [];
+    const lp = [], ln = [], lc = [], bp = [], bn = [], bc = [], fp = [], fn = [], fc = [], fuv = [];
     for (const l of data.l) {
       const kind = l[0], w = l[1], pts = l.slice(2);
       if (kind === 1 || kind === 2) {
@@ -269,18 +272,25 @@ export class World {
         ch.water.push({ line: pts, w });
       } else if (kind === 3) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
       else if (kind === 4) { col.setHex(0x6e6259); ribbon(pts, w, 0.07, col, lp, ln, lc, false); col.setHex(0x4a4440); railPair(pts, 0.72, 0.075, col, mp, mn, mc); }
-      else if (kind === 5 || kind === 6) {
-        const hgt = kind === 5 ? 2.2 : 1.5;
-        col.setHex(kind === 5 ? 0xb9a88f : 0x3c3f3a);
+      else if (kind === 5) {
+        col.setHex(0xb9a88f);
         for (let i = 0; i + 3 < pts.length; i += 2) {
-          wallQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], hgt, col, bp, bn, bc);
-          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], kind === 5 ? OB_WALL : OB_FENCE);
+          wallQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], 2.2, col, bp, bn, bc);
+          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], OB_WALL);
+        }
+      } else if (kind === 6) {
+        // cancellata alta 2,6 m (come quelle dei parchi milanesi), a sbarre
+        col.setHex(0x2c302b);
+        for (let i = 0; i + 3 < pts.length; i += 2) {
+          fenceQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], 2.6, col, fp, fn, fc, fuv);
+          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], OB_FENCE);
         }
       }
     }
     if (lp.length) ch.group.add(mesh(this.mat.flat, lp, ln, lc));
     if (mp.length) ch.group.add(mesh(this.mat.flat, mp, mn, mc));
     if (bp.length) { const m = mesh(this.mat.roof, bp, bn, bc); ch.group.add(m); }
+    if (fp.length) { const m = mesh(this.mat.fence, fp, fn, fc, fuv); m.castShadow = false; ch.group.add(m); }
 
     // --- alberi ---
     if (trees.length) {
@@ -485,16 +495,36 @@ function railPair(pts, off, y, col, P, N, C) {
     ribbon(shifted, 0.12, y, col, P, N, C, false);
   }
 }
+function fenceQuad(x0, z0, x1, z1, h, col, P, N, C, UV) {
+  const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
+  P.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, 0, z0, x1, h, z1, x0, h, z0);
+  for (let k = 0; k < 6; k++) { N.push(nx, 0, nz); C.push(col.r, col.g, col.b); }
+  const u = L / 0.8; // una tessera di texture ogni 80 cm (due sbarre)
+  UV.push(0, 0, u, 0, u, 1, 0, 0, u, 1, 0, 1);
+}
+function fenceTexture() {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff';
+  x.fillRect(5, 0, 4, 64); x.fillRect(21, 0, 4, 64); // sbarre
+  x.fillRect(0, 2, 32, 4); x.fillRect(0, 52, 32, 3); // traverse in alto e in basso
+  for (const bx of [7, 23]) { x.beginPath(); x.moveTo(bx - 4, 3); x.lineTo(bx, -4); x.lineTo(bx + 4, 3); x.fill(); } // punte
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 function wallQuad(x0, z0, x1, z1, h, col, P, N, C) {
   const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
   P.push(x0, 0, z0, x1, 0, z1, x1, h, z1, x0, 0, z0, x1, h, z1, x0, h, z0);
   for (let k = 0; k < 6; k++) { N.push(nx, 0, nz); C.push(col.r, col.g, col.b); }
 }
-function scatterTrees(pts, areaPer, out, seed) {
+// bigPer: densità per le aree grandi (parchi veri, oltre 4000 m²); le aiuole piccole restano rade
+function scatterTrees(pts, areaPer, out, seed, bigPer = 0) {
   let minx = 1e9, minz = 1e9, maxx = -1e9, maxz = -1e9;
   for (let i = 0; i < pts.length; i += 2) { minx = Math.min(minx, pts[i]); maxx = Math.max(maxx, pts[i]); minz = Math.min(minz, pts[i + 1]); maxz = Math.max(maxz, pts[i + 1]); }
   let A = 0; for (let i = 0, n = pts.length; i < n; i += 2) { const j = (i + 2) % n; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
-  const count = Math.min(400, Math.floor(Math.abs(A / 2) / areaPer));
+  if (bigPer && Math.abs(A / 2) > 4000) areaPer = bigPer;
+  const count = Math.min(900, Math.floor(Math.abs(A / 2) / areaPer));
   let s = (seed >>> 0) || 1;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
   for (let i = 0, tries = 0; i < count && tries < count * 4; tries++) {
