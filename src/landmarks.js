@@ -4,6 +4,7 @@
 // Sono sempre in scena (non dipendono dai chunk), così si vedono da lontano come punti di riferimento.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { CITY } from './config.js';
 
 const D = Math.PI / 180;
 const MARBLE = 0xf0e6dc, MARBLE2 = 0xe2d6c8, BRICK = 0xb0603c, BRICK2 = 0x9a5233, STONE = 0xcfc2ab, ROOF = 0x7c6a5c, DARK = 0x3a3a3a, BRONZE = 0x4f6b55, CREAM = 0xeadfc6;
@@ -377,7 +378,7 @@ function cross(ax, az, bx, bz, cx, cz, dx, dz) {
 function toWorld(L, lx, lz) { const c = Math.cos(L.ang * D), s = Math.sin(L.ang * D); return [L.x + lx * c - lz * s, L.z + lx * s + lz * c]; }
 
 export class Landmarks {
-  constructor(scene, world, graph) { this.scene = scene; this.world = world; this.graph = graph; this.list = LIST; }
+  constructor(scene, world, graph) { this.scene = scene; this.world = world; this.graph = graph; this.list = LANDMARKS; }
   // tratti di strada e vialetti (della rete principale) vicini a un monumento
   pathsNear(L, R) {
     const g = this.graph, out = [];
@@ -393,9 +394,9 @@ export class Landmarks {
   // registra le zone da liberare (prima di costruire i chunk) e crea i modelli
   init() {
     const ex = [];
-    for (const L of LIST) for (const [cx, cz, w, d] of L.ex) { const [x, z] = toWorld(L, cx, cz); ex.push({ x, z, c: Math.cos(L.ang * D), s: Math.sin(L.ang * D), hw: w / 2, hd: d / 2 }); }
+    for (const L of LANDMARKS) for (const [cx, cz, w, d] of L.ex) { const [x, z] = toWorld(L, cx, cz); ex.push({ x, z, c: Math.cos(L.ang * D), s: Math.sin(L.ang * D), hw: w / 2, hd: d / 2 }); }
     this.world.excludeZones = ex;
-    for (const L of LIST) {
+    for (const L of LANDMARKS) {
       const k = new Kit();
       const info = L.make(k);
       const g = k.build();
@@ -427,4 +428,5 @@ export class Landmarks {
     }
   }
 }
-export const LANDMARKS = LIST;
+// i monumenti modellati sono di Milano: nelle altre città per ora non ce ne sono
+export const LANDMARKS = CITY === 'milano' ? LIST : [];

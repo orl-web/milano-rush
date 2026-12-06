@@ -59,6 +59,7 @@ export class World {
     this.available = null;
   }
   async init(indexUrl) {
+    this.base = indexUrl.replace(/index\.json$/, ''); // cartella dei dati della città (es. map/ oppure map/newyork/)
     const idx = await (await fetch(indexUrl)).json();
     this.available = new Set(idx.keys);
   }
@@ -101,7 +102,7 @@ export class World {
     for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { const k = chunkKey(cx + i, cz + j); if (this.available.has(k) && !this.chunks.has(k)) keys.push(k); }
     let done = 0;
     await Promise.all(keys.map(async (k) => {
-      const data = await (await fetch(`map/chunks/${k}.json`)).json();
+      const data = await (await fetch(`${this.base}chunks/${k}.json`)).json();
       if (!this.chunks.has(k)) this.build(k, data);
       onProgress && onProgress(++done / keys.length);
     }));
@@ -109,7 +110,7 @@ export class World {
   async fetchChunk(k) {
     this.pending.add(k);
     try {
-      const data = await (await fetch(`map/chunks/${k}.json`)).json();
+      const data = await (await fetch(`${this.base}chunks/${k}.json`)).json();
       this.buildQueue.push({ key: k, data, cx: +k.split('_')[0], cz: +k.split('_')[1] });
     } catch (e) { console.warn('chunk', k, e); }
     this.pending.delete(k);

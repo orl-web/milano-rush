@@ -1,6 +1,6 @@
 // Milano Rush: ciclo di gioco, menu e mappa, gara, camera, urti tra veicoli, proiettili e HUD.
 import * as THREE from 'three';
-import { RACES, RACER_COLORS, RACER_NAMES, VEHICLES, WEAPON, VIEW, SURFACES, project, ORIGIN, KX, KZ } from './config.js';
+import { RACES, RACER_COLORS, RACER_NAMES, VEHICLES, WEAPON, VIEW, SURFACES, project, ORIGIN, KX, KZ, CITY, CITY_INFO, MAP_BASE, chooseCity } from './config.js';
 import { LANDMARKS } from './landmarks.js';
 import { openGlobe } from './globe.js';
 import { RoadGraph } from './graph.js';
@@ -169,8 +169,8 @@ function buildMenu() {
   $('resume').onclick = () => togglePause(false);
   $('map-close').onclick = () => toggleMap(false);
   // città: si sceglie sul mappamondo
-  S.city = 'milano';
-  $('open-city').onclick = () => openGlobe(S.city, (c) => { S.city = c.id; $('city-name').textContent = c.name; });
+  S.city = CITY; $('city-name').textContent = CITY_INFO.name;
+  $('open-city').onclick = () => openGlobe(S.city, (c) => { if (c.id !== CITY) { $('city-name').textContent = c.name; chooseCity(c.id); } });
   // riassunto delle opzioni accanto al titolo della sezione richiusa
   const optsSum = () => {
     const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
@@ -202,9 +202,9 @@ setupApp(progress);
 
 (async () => {
   try {
-    await Promise.all([graph.load('map/graph.bin'), tramGraph.load('map/tram.bin'), world.init('map/index.json')]);
+    await Promise.all([graph.load(MAP_BASE + 'graph.bin'), tramGraph.load(MAP_BASE + 'tram.bin'), world.init(MAP_BASE + 'index.json')]);
     landmarks.init(); // monumenti: prima di costruire i chunk, così al loro posto non compaiono gli edifici generici
-    await signals.load('map/signals.json');
+    await signals.load(MAP_BASE + 'signals.json');
     traffic.signals = signals;
     cityMap = new CityMap(graph, progress);
     progress.save();

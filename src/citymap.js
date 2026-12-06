@@ -1,6 +1,6 @@
 // Mappa della città: strade vere, gare sbloccate e nebbia sulle zone non ancora scoperte.
 // Il progresso (gare sbloccate, record, zone scoperte) resta salvato nel browser.
-import { RACES, project } from './config.js';
+import { RACES, project, CITY } from './config.js';
 import { LANDMARKS } from './landmarks.js';
 
 const KEY = 'milanorush-progress-v1';
@@ -15,14 +15,15 @@ const OUTER_MAX = 2048;
 
 export class Progress {
   constructor() {
-    this.data = { unlocked: [RACES[0].id], best: {}, fog: null };
+    this.data = { unlocked: ['arco-duomo'], best: {}, fog: null };
     try { const raw = localStorage.getItem(KEY); if (raw) Object.assign(this.data, JSON.parse(raw)); } catch { /* niente salvataggio disponibile */ }
     this.fog = new Uint8Array(FOG_N * FOG_N);
     if (this.data.fog) { try { const bin = atob(this.data.fog); for (let i = 0; i < bin.length && i < this.fog.length; i++) this.fog[i] = bin.charCodeAt(i); } catch { /* ignora */ } }
     this.dirty = false;
   }
-  isUnlocked(id) { return this.data.unlocked.includes(id); }
-  unlock(id) { if (!this.isUnlocked(id)) { this.data.unlocked.push(id); this.save(); return true; } return false; }
+  // carriera e nebbia sono di Milano: nelle altre città tutte le gare sono aperte e non si sblocca niente
+  isUnlocked(id) { return CITY !== 'milano' || this.data.unlocked.includes(id); }
+  unlock(id) { if (CITY !== 'milano') return false; if (!this.isUnlocked(id)) { this.data.unlocked.push(id); this.save(); return true; } return false; }
   setBest(id, t) { if (!this.data.best[id] || t < this.data.best[id]) { this.data.best[id] = t; this.save(); return true; } return false; }
   save() {
     let bin = ''; for (let i = 0; i < this.fog.length; i++) bin += String.fromCharCode(this.fog[i]);
@@ -39,11 +40,12 @@ export class CityMap {
     const n = graph.nodes;
     for (let i = 0; i < n.length; i += 2) { minx = Math.min(minx, n[i]); maxx = Math.max(maxx, n[i]); minz = Math.min(minz, n[i + 1]); maxz = Math.max(maxz, n[i + 1]); }
     this.b = { minx, minz, maxx, maxz };       // tutta la mappa (Milano + hinterland)
-    this.fb = MILANO;                           // riquadro della nebbia e del dettaglio completo
+    this.fog = CITY === 'milano';               // la nebbia c'è solo a Milano (il salvataggio è di Milano)
+    this.fb = this.fog ? MILANO : this.b;       // riquadro della nebbia e del dettaglio completo
     this.cell = Math.max(MILANO.maxx - MILANO.minx, MILANO.maxz - MILANO.minz) / FOG_N;
     // Milano con tutte le strade; l'hinterland (se c'è) solo con le strade principali
     this.roads = this.drawRoads(this.fb, 2048, false);
-    const out = minx < MILANO.minx - 100 || minz < MILANO.minz - 100 || maxx > MILANO.maxx + 100 || maxz > MILANO.maxz + 100;
+    const out = this.fog && minx < MILANO.minx - 100 || minz < MILANO.minz - 100 || maxx > MILANO.maxx + 100 || maxz > MILANO.maxz + 100;
     this.outer = out ? this.drawRoads(this.b, OUTER_MAX, true) : null;
     this.noise = this.makeNoise();
     this.mask = document.createElement('canvas'); this.mask.width = this.mask.height = FOG_N;
@@ -56,6 +58,7 @@ export class CityMap {
   revealRace(r) { const [sx, sz] = project(...r.start), [fx, fz] = project(...r.end); this.reveal(sx, sz, 420); this.reveal(fx, fz, 320); }
   // scopre la zona attorno a un punto
   reveal(x, z, r) {
+    if (!this.fog) return;
     const f = this.progress.fog, c = this.cell;
     const b = this.fb;
     const i0 = Math.floor((x - r - b.minx) / c), i1 = Math.floor((x + r - b.minx) / c);
@@ -155,6 +158,10 @@ export class CityMap {
     const [rx, rz] = toS(fb.minx, fb.minz);
     x.drawImage(this.roads, rx, rz, FW * scale, FH * scale);
     // nebbia (solo su Milano): rumore che scorre, ritagliato dove la città è già scoperta
+    if (this.fog) this.drawFog(x, rx, rz, FW, FH, scale);
+    this.drawRest(x, toS, cw, ch, opts);
+  }
+  drawFog(x, rx, rz, FW, FH, scale) {
     const fl = this.fogLayer; const fw = Math.max(1, Math.round(FW * scale)), fh = Math.max(1, Math.round(FH * scale));
     if (fl.width !== fw || fl.height !== fh) { fl.width = fw; fl.height = fh; }
     const fx = fl.getContext('2d');
@@ -171,6 +178,8 @@ export class CityMap {
     fx.drawImage(this.mask, 0, 0, FOG_N * cellPx, FOG_N * cellPx);
     fx.globalCompositeOperation = 'source-over';
     x.drawImage(fl, rx, rz);
+  }
+  drawRest(x, toS, cw, ch, opts) {
 
     // monumenti e punti di riferimento: rombo bianco con il nome
     x.font = '600 10px system-ui'; x.textAlign = 'left'; x.textBaseline = 'middle';
@@ -220,7 +229,7 @@ export class CityMap {
     const locked = RACES.filter((r) => !this.progress.isUnlocked(r.id)).length;
     x.fillStyle = 'rgba(14,16,22,.8)'; x.fillRect(8, ch - 30, 260, 22);
     x.fillStyle = '#cfd3da'; x.font = '12px system-ui'; x.textAlign = 'left';
-    x.fillText(`Città scoperta ${(this.discovered() * 100).toFixed(1)}% · ${locked} gare ancora nella nebbia`, 14, ch - 18);
+    x.fillText(this.fog ? `Città scoperta ${(this.discovered() * 100).toFixed(1)}% · ${locked} gare ancora nella nebbia` : `${RACES.length} gare · tutte aperte`, 14, ch - 18);
   }
   // da un punto toccato sulla mappa alle coordinate della città
   toWorld(canvas, ev) {

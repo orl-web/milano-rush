@@ -1,5 +1,24 @@
 // Costanti di gioco condivise.
-export const ORIGIN = { lat: 45.4642, lon: 9.19 };
+
+// ---- città: ognuna ha la sua origine (il punto 0,0 della mappa) e la sua cartella di dati ----
+// La città scelta sul mappamondo si ricorda in 'milanorush-city' (separata dal salvataggio dei progressi);
+// cambiare città ricarica la pagina, così tutto si costruisce da capo con i dati giusti.
+export const CITIES = {
+  milano: { name: 'Milano', origin: { lat: 45.4642, lon: 9.19 }, base: 'map/' },
+  barcellona: { name: 'Barcellona', origin: { lat: 41.3874, lon: 2.1686 }, base: 'map/barcellona/' },
+  newyork: { name: 'New York', origin: { lat: 40.758, lon: -73.9855 }, base: 'map/newyork/' },
+};
+let savedCity = 'milano';
+try { savedCity = localStorage.getItem('milanorush-city') || 'milano'; } catch { /* niente memoria: si resta a Milano */ }
+export const CITY = CITIES[savedCity] ? savedCity : 'milano';
+export const CITY_INFO = CITIES[CITY];
+export const MAP_BASE = CITY_INFO.base;
+export function chooseCity(id) {
+  if (!CITIES[id] || id === CITY) return;
+  try { localStorage.setItem('milanorush-city', id); } catch { /* ignora */ }
+  location.reload();
+}
+export const ORIGIN = { ...CITY_INFO.origin };
 export const KX = 111320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 export const KZ = 111132;
 export const CHUNK = 400;
@@ -62,8 +81,8 @@ export const WEAPON = { fireRate: 5, speed: 120, range: 80, damage: 9, hitsToWre
 export const RACER_COLORS = [0xe63946, 0x1d8cf8, 0xf4a300, 0x2bb673, 0x9b5de5, 0xff6fb5];
 export const RACER_NAMES = ['Tu', 'Ghisa', 'Brera', 'Lambrate', 'Isola', 'Barona'];
 
-// Gare: partenza e arrivo reali (lat, lon), nell'ordine in cui si sbloccano.
-export const RACES = [
+// Gare: partenza e arrivo reali (lat, lon), nell'ordine in cui si sbloccano (a Milano; nelle altre città sono tutte aperte).
+const MILANO_RACES = [
   { id: 'arco-duomo', name: 'Arco della Pace → Duomo', desc: 'Sprint corto: Sempione, Castello, Cordusio', start: [45.47560, 9.17250], end: [45.46420, 9.19000] },
   { id: 'duomo-cittastudi', name: 'Duomo → Città Studi', desc: 'Da Piazza del Duomo a Piazza Leonardo da Vinci', start: [45.46390, 9.18950], end: [45.47790, 9.22700] },
   { id: 'centrale-darsena', name: 'Centrale → Darsena', desc: 'Dalla Stazione Centrale ai Navigli attraverso il centro', start: [45.48445, 9.20395], end: [45.45330, 9.17880] },
@@ -73,6 +92,20 @@ export const RACES = [
   { id: 'bosco-darsena', name: 'Bosco Verticale → Darsena', desc: 'Da Porta Nuova ai Navigli attraversando tutto il centro', start: [45.48540, 9.18930], end: [45.45330, 9.17750] },
   { id: 'centrale-sansiro', name: 'Centrale → San Siro', desc: 'La traversata più lunga: dalla stazione allo stadio', start: [45.48440, 9.20380], end: [45.47870, 9.12620] },
 ];
+const CITY_RACES = {
+  barcellona: [
+    { id: 'bcn-catalunya-barceloneta', name: 'Plaça de Catalunya → Barceloneta', desc: 'Giù per la Rambla fino al mare', start: [41.3870, 2.1701], end: [41.3784, 2.1925] },
+    { id: 'bcn-sagrada-campnou', name: 'Sagrada Família → Camp Nou', desc: 'Attraverso l\'Eixample, da Gaudí allo stadio', start: [41.4036, 2.1744], end: [41.3809, 2.1228] },
+    { id: 'bcn-guell-portvell', name: 'Park Güell → Port Vell', desc: 'Dalla collina al porto vecchio', start: [41.4145, 2.1527], end: [41.3751, 2.1830] },
+  ],
+  newyork: [
+    { id: 'nyc-times-central', name: 'Times Square → Central Park', desc: 'Sprint tra i grattacieli fino al parco', start: [40.7580, -73.9855], end: [40.7740, -73.9708] },
+    { id: 'nyc-empire-brooklyn', name: 'Empire State → Brooklyn Bridge', desc: 'Giù per Manhattan fino al ponte', start: [40.7484, -73.9857], end: [40.7061, -73.9969] },
+    { id: 'nyc-harlem-wall', name: 'Harlem → Wall Street', desc: 'Tutta Manhattan da nord a sud', start: [40.8100, -73.9500], end: [40.7060, -74.0090] },
+    { id: 'nyc-prospect-times', name: 'Prospect Park → Times Square', desc: 'Da Brooklyn a Manhattan attraversando l\'East River', start: [40.6602, -73.9690], end: [40.7580, -73.9855] },
+  ],
+};
+export const RACES = CITY === 'milano' ? MILANO_RACES : CITY_RACES[CITY];
 
 export const VIEW = { loadRadius: 2, keepRadius: 3, fog: [260, 900] };
 export const TRAFFIC = { count: 60, spawnMin: 70, spawnMax: 380, despawn: 460, parked: 16, riders: 14, trams: 6, peds: 30, pads: 20 };
