@@ -111,6 +111,7 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - Gare a sblocco: si parte da Arco della Pace → Duomo; arrivando tra i primi 3 si sblocca la gara successiva e la nebbia si dirada. Record e zone scoperte restano salvati nel browser.
 - I danni arrivano dagli urti contro edifici, muri, traffico e avversari, e dai proiettili. Finire in un Naviglio rovina il mezzo.
 - Nei primi 5 secondi di gara gli urti non fanno danni.
+- Quando un mezzo si distrugge c'è una breve animazione (1 secondo, la gara non si ferma): auto e moto si spezzano per il lungo e le due metà si aprono mentre riparti già sul mezzo successivo; i mezzi leggeri vanno in pezzi.
 - **Drift**: in curva tieni premuto Spazio con il gas, poi lascialo e dosa lo sterzo per restare di traverso. Più dura il drift, più forte è il turbo quando finisce (azzurro, arancione, viola). Se sbatti durante il drift perdi la carica.
 - **Effetti sulla strada**: segni delle gomme, fumo sull'asfalto, polvere su sterrato ed erba, schizzi nell'acqua, luci dei freni, camera che si allarga con la velocità e col turbo.
 - **Insidie dell'asfalto**: buche (sobbalzo, rallentano e danneggiano, soprattutto i mezzi leggeri), pozzanghere (si scivola) e tombini (piccolo sobbalzo), sparse a caso lungo le strade.
@@ -158,6 +159,7 @@ Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». 
 | `src/pads.js` | selettori di veicolo agli incroci |
 | `src/parking.js` | file di auto parcheggiate a bordo strada |
 | `src/checkpoints.js` | posti di blocco e multe per il rosso |
+| `src/breakfx.js` | animazioni di rottura dei mezzi |
 | `src/roadworks.js` | cantieri, strade chiuse e deviazioni |
 | `src/progression.js` | modelli, potenziamenti, monete, livelli, traguardi |
 | `src/garage.js` | schermate Garage e Traguardi |

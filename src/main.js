@@ -12,6 +12,7 @@ import { VehiclePads } from './pads.js';
 import { makeFinishBeacon, makeBullet, makeSpark, blinkHazards, makeStartMarker } from './assets.js';
 import { RoadWorks } from './roadworks.js';
 import { ParkedRows } from './parking.js';
+import { updateBreaks, clearBreaks } from './breakfx.js';
 import { Checkpoints } from './checkpoints.js';
 import { RoadFx } from './effects.js';
 import { Pads, B as PB, menuNav } from './gamepad.js';
@@ -142,7 +143,7 @@ function clearRace() {
   for (const s of S.sparks) scene.remove(s.mesh);
   for (const d of world.dynamic) scene.remove(d.mesh);
   world.dynamic = []; S.racers = []; S.bullets = []; S.sparks = [];
-  parking.clear(); checkpoints.clear();
+  parking.clear(); checkpoints.clear(); clearBreaks();
   traffic.clear(); trams.clear(); pads.clear(); roadworks.clear(); signals.clearVisuals();
   for (const m of S.markers) scene.remove(m.mesh);
   S.markers = []; S.nearMarker = null;
@@ -774,6 +775,7 @@ function tick(dt, now) {
       roadFx.racer(r, dt);
     }
     roadFx.update(dt);
+    updateBreaks(dt);
     updateBullets(dt);
     for (const d of world.dynamic) { if (!d.mesh) continue; d.t += dt; if (d.mesh.userData.smoke) { const s = 1 + (d.t % 1.5); d.mesh.userData.smoke.scale.setScalar(s); d.mesh.userData.smoke.position.y = 2 + (d.t % 1.5) * 1.2; d.mesh.userData.smoke.material.opacity = 0.45 * (1 - (d.t % 1.5) / 1.5); } }
     if (racing && !S.free) checkFinish();

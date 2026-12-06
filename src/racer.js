@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { VEHICLES, CHAIN, WEAPON, SURFACES } from './config.js';
 import { makeWreck, makeVehicleMesh } from './assets.js';
+import { spawnBreak } from './breakfx.js';
 import { buildProfile, DEFAULT_SEL } from './progression.js';
 
 const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -69,10 +70,16 @@ export class Racer {
   wreck() {
     const old = this.mode;
     if (this.chainIdx >= this.chain.length - 1) return;
-    const w = makeWreck(old, this.color);
-    w.position.set(this.x, 0, this.z); w.rotation.y = -this.h;
-    this.scene.add(w);
-    this.world.dynamic.push({ x: this.x, z: this.z, r: old === 'car' ? 1.9 : 0.7, mesh: w, t: 0 });
+    // animazione di rottura (1 s), poi resta il rottame fermo (auto e moto); i mezzi leggeri spariscono in pezzi
+    const ob = old === 'onewheel' ? null : { x: this.x, z: this.z, r: old === 'car' ? 1.9 : 0.7, mesh: null, t: 0 };
+    if (ob) this.world.dynamic.push(ob);
+    const wx = this.x, wz = this.z, wh = this.h, broken = this.mesh; this.mesh = null;
+    spawnBreak(this.scene, broken, old, wx, wz, wh, this.vx, this.vz, () => {
+      if (!ob || !this.world.dynamic.includes(ob)) return;
+      const w = makeWreck(old, this.color);
+      w.position.set(wx, 0, wz); w.rotation.y = -wh;
+      this.scene.add(w); ob.mesh = w;
+    });
     this.chainIdx++;
     this.wrecks++;
     // esce di lato rispetto al rottame
