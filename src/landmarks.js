@@ -216,6 +216,133 @@ function santAmbrogio(k) {
   return { rects: [[38, -17, 54, 6], [38, 17, 54, 6], [64, -12, 4, 10], [64, 12, 4, 10], [-20, 0, 60, 32], [10.5, 0, 3, 32], [-52, 0, 26, 26], [6, -22, 7, 7], [6, 22, 8, 8]] };
 }
 
+// ---- skyline e altri riferimenti ----
+const GLASS = 0x8fb0c4, GLASS2 = 0x7896aa, STEEL = 0x9aa3a8, GREEN = 0x4d8a3a, GREEN2 = 0x3d7230, RED = 0xc8352c, CONCRETE = 0xbdb9b0;
+function pirelli(k) {
+  // lastra affusolata alle estremità (127 m), tetto sospeso
+  const H = 124;
+  k.box(0, 0, 0, 46, H, 19, 0x9fb2ad);
+  for (const s of [-1, 1]) { k.put(new THREE.CylinderGeometry(9.5, 9.5, H, 3), 0x9fb2ad, s * 26, H / 2, 0, s > 0 ? 0 : Math.PI); }
+  for (let x = -30; x <= 30; x += 6) for (const s of [-1, 1]) k.box(x, 0, s * 9.6, 0.5, H, 0.4, 0x6f7f7b); // montanti
+  for (const s of [-1, 1]) k.box(s * 14, 0, 0, 3, H, 19.6, 0xd8dcd6); // i due grandi setti
+  k.box(0, H, 0, 64, 1.6, 20, 0xe0e2dc); k.box(0, H + 1.6, 0, 50, 2.2, 14, 0x9fb2ad);
+  return { rects: [[0, 0, 60, 19]] };
+}
+function unicredit(k) {
+  // tre corpi di vetro disposti ad arco, corona a spirale e guglia (231 m)
+  k.cyl(0, 0, 0, 17, 18, 146, 10, GLASS, 0);
+  k.box(-24, 0, -10, 30, 100, 20, GLASS2, 0.5);
+  k.box(-46, 0, -28, 24, 60, 18, GLASS2, 0.9);
+  for (let y = 6; y < 146; y += 8) k.cyl(0, y, 0, 18.2, 18.2, 0.6, 10, 0xd6e2ea);
+  k.cyl(0, 146, 0, 10, 17, 10, 10, 0xd6e2ea);
+  k.cyl(0, 156, 0, 0.5, 2.6, 74, 8, 0xe8eef2); // guglia
+  k.box(0, 229, 0, 0.6, 2, 0.6, 0xff4040);
+  return { rects: [[0, 0, 32, 32], [-24, -10, 30, 20]] };
+}
+function boscoTower(k, h, w, d) {
+  k.box(0, 0, 0, w, h, d, 0x8d8a85);
+  for (let y = 3.5; y < h; y += 3.5) k.box(0, y, 0, w + 3, 0.4, d + 3, 0xd0ccc4); // terrazzi sporgenti
+  // il verde sui terrazzi (alberi e cespugli sfalsati)
+  let i = 0;
+  for (let y = 4; y < h - 1; y += 3.5) {
+    for (let t = 0; t < 6; t++, i++) {
+      const side = (i + Math.floor(y)) % 4, along = ((t * 37 + Math.floor(y) * 13) % 100) / 100 - 0.5;
+      const x = side < 2 ? along * w : (side === 2 ? -1 : 1) * (w / 2 + 1.2);
+      const z = side < 2 ? (side === 0 ? -1 : 1) * (d / 2 + 1.2) : along * d;
+      k.put(new THREE.IcosahedronGeometry(1.2 + (i % 3) * 0.4, 0), i % 2 ? GREEN : GREEN2, x, y + 1.2, z);
+    }
+  }
+  return { rects: [[0, 0, w, d]] };
+}
+function bosco(k) {
+  const a = boscoTower(k, 111, 30, 18);
+  // seconda torre (più bassa), spostata come nella realtà
+  const k2 = new Kit(); boscoTower(k2, 78, 24, 18);
+  for (const g of k2.parts) { g.translate(-46, 0, -28); k.parts.push(g); }
+  return { rects: [...a.rects, [-46, -28, 24, 18]] };
+}
+function allianz(k) {
+  // lastra dritta e altissima (209 m) con i puntoni dorati alla base
+  k.box(0, 0, 0, 70, 207, 22, 0xb9c7d0);
+  for (let x = -32; x <= 32; x += 8) for (const s of [-1, 1]) k.box(x, 0, s * 11.1, 0.6, 207, 0.4, 0x8899a4);
+  for (let y = 0; y < 207; y += 25) for (const s of [-1, 1]) k.box(0, y, s * 11.2, 70.4, 0.8, 0.4, 0x8899a4);
+  for (const x of [-30, 30]) for (const s of [-1, 1]) k.put(new THREE.BoxGeometry(1.4, 26, 1.4), 0xc9a23a, x, 11, s * 15, 0, false, s * 0.35, 0);
+  return { rects: [[0, 0, 70, 22]] };
+}
+function generali(k) {
+  // torre che si avvita salendo (177 m) con la corona
+  for (let i = 0; i < 30; i++) { const y = i * 5.9; k.box(0, y, 0, 38, 5.6, 32, i % 2 ? GLASS : GLASS2, i * 1.6 * D); }
+  k.box(0, 177, 0, 30, 1, 24, 0xd6e2ea, 48 * D);
+  for (let i = 0; i < 6; i++) k.box(0, 178, -10 + i * 4, 30, 12, 0.5, 0xd6e2ea, 48 * D);
+  return { rects: [[0, 0, 40, 40]] };
+}
+function pwc(k) {
+  // torre curva (175 m): le lastre si spostano salendo, in cima la corona incurvata
+  for (let i = 0; i < 28; i++) { const y = i * 6, off = (i / 27) ** 2 * 10; k.box(0, y, off, 50, 5.8, 26, i % 2 ? GLASS : GLASS2); }
+  k.box(0, 168, 10, 46, 7, 22, 0xd6e2ea);
+  return { rects: [[0, 0, 50, 28]] };
+}
+function centrale(k) {
+  // facciata monumentale (+z) con il corpo centrale alto, galleria delle carrozze, cavalli alati; tettoie dei binari dietro
+  const S1 = 0xcfc3ad, S2 = 0xb7ab94;
+  k.box(0, 0, 0, 210, 30, 24, S1);
+  k.box(0, 0, -56, 200, 26, 88, S2);
+  k.box(0, 0, 2, 64, 46, 22, S1); k.box(0, 46, 2, 54, 3, 18, S2);
+  for (const s of [-1, 1]) { k.box(s * 80, 0, 4, 22, 38, 20, S1); k.box(s * 80, 38, 4, 18, 3, 16, S2); k.box(s * 80, 41, 4, 4, 4, 6, 0x7a6a50); k.put(new THREE.BoxGeometry(5, 1, 1.6), 0x7a6a50, s * 80, 46, 4, 0, false, 0, s * 0.4); }
+  for (let x = -27; x <= 27; x += 9) k.box(x, 0, 13.2, 6, 18, 1, 0x5a5248); // fornici
+  for (let x = -100; x <= 100; x += 10) if (Math.abs(x) > 34) k.box(x, 4, 12.2, 3, 10, 0.6, 0x6b6357); // finestre alte
+  k.box(0, 0, 18, 110, 14, 10, S2); // galleria delle carrozze
+  for (let x = -50; x <= 50; x += 10) k.box(x, 0, 23, 4, 14, 1.2, S1);
+  // tettoie dei binari: volte di ferro e vetro
+  for (const [x, r] of [[-72, 14], [-36, 18], [0, 22], [36, 18], [72, 14]]) {
+    const g = new THREE.CylinderGeometry(r, r, 200, 12, 1, true, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateY(Math.PI / 2);
+    k.put(g, 0x9aa0a4, x, 18, -200, 0, true);
+    for (let z = -295; z <= -105; z += 19) { const rib = new THREE.TorusGeometry(r, 0.4, 4, 12, Math.PI); k.put(rib, 0x50575c, x, 18, z, 0); }
+  }
+  return { rects: [[0, 0, 210, 24], [0, -56, 200, 88]] };
+}
+function sanSiro(k) {
+  // stadio: anello di tribune (ellisse 260×200), 11 torri cilindriche delle rampe, tetto con le travi rosse
+  const A = 130, B = 100;
+  const ring = (rt, rb, y0, h, color, open = true) => { const g = new THREE.CylinderGeometry(rt, rb, h, 28, 1, open); g.scale(1, 1, B / A); k.put(g, color, 0, y0 + h / 2, 0); };
+  ring(A, A, 0, 50, CONCRETE);
+  ring(A - 2, A - 2, 0, 50, 0x8d8a83);
+  ring(A - 4, A - 40, 2, 46, 0x9b968c); // gradinate
+  const field = new THREE.CircleGeometry(A - 42, 28); field.rotateX(-Math.PI / 2); field.scale(1, 1, B / A); k.put(field, 0x3f8a3a, 0, 0.2, 0);
+  const roof = new THREE.RingGeometry(A - 40, A + 2, 28, 1); roof.rotateX(-Math.PI / 2); roof.scale(1, 1, B / A); k.put(roof, 0xd8d6d0, 0, 56, 0);
+  for (const s of [-1, 1]) k.box(s * 70, 58, 0, 6, 6, 2 * B + 30, RED); // travi rosse
+  for (const zz of [-1, 1]) k.box(0, 58, zz * 62, 2 * A + 30, 6, 6, RED);
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2 + 0.2; k.cyl(Math.cos(a) * (A + 8), 0, Math.sin(a) * (B + 8), 7, 7, 52, 12, CONCRETE); for (let y = 4; y < 50; y += 6) k.cyl(Math.cos(a) * (A + 8), y, Math.sin(a) * (B + 8), 7.3, 7.3, 0.8, 12, 0x8d8a83); }
+  return { rects: [[0, 0, 2 * A * 0.82, 2 * B * 0.82], [0, 0, 2 * A * 0.62, 2 * B * 0.98], [0, 0, 2 * A * 0.98, 2 * B * 0.6]] };
+}
+function arena(k) {
+  // anfiteatro neoclassico basso ed ellittico, con la porta trionfale
+  const A = 118, B = 58;
+  const g = new THREE.CylinderGeometry(A, A, 6, 32, 1, true); g.scale(1, 1, B / A); k.put(g, 0xc9b79a, 0, 3, 0);
+  const st = new THREE.CylinderGeometry(A - 2, A - 22, 5, 32, 1, true); st.scale(1, 1, (B - 2) / (A - 2)); k.put(st, 0xa3967f, 0, 2.5, 0);
+  const f = new THREE.CircleGeometry(A - 22, 32); f.rotateX(-Math.PI / 2); f.scale(1, 1, (B - 20) / (A - 22)); k.put(f, 0x5f9a48, 0, 0.15, 0);
+  // porta trionfale sul lato lungo
+  k.box(0, 0, B + 2, 20, 13, 6, 0xe6dcc8); k.box(0, 0, B + 5.5, 14, 11, 1, 0xd8ccb4);
+  for (const x of [-6, -2, 2, 6]) k.cyl(x, 0, B + 5.5, 0.6, 0.6, 10, 8, 0xf2ece0);
+  return { rects: [] };
+}
+function portaTicinese(k) {
+  // arco neoclassico con quattro colonne ioniche e timpano
+  const C = 0xe8e0d0;
+  k.box(-8, 0, 0, 5, 12, 9, C); k.box(8, 0, 0, 5, 12, 9, C); k.box(0, 9, 0, 11, 3, 9, C);
+  for (const s of [-1, 1]) for (const x of [-9.5, -6.5, 6.5, 9.5]) k.cyl(x, 0, s * 5, 0.5, 0.55, 10, 8, 0xf4efe4);
+  k.box(0, 12, 0, 22, 1.4, 11, C);
+  k.gable(0, 13.4, 0, 22, 11, 3, C, 0);
+  return { rects: [[-8, 0, 5, 9], [8, 0, 5, 9]] };
+}
+function darsena(k) {
+  // barche ormeggiate e la passerella sull'acqua
+  for (const [x, z, r, c] of [[-18, -8, 0.1, 0x7a4b2a], [8, 6, -0.2, 0x2a5d7a], [30, -6, 0.05, 0x8a2f2f], [-40, 6, 0.3, 0xe0d8c8]]) {
+    k.box(x, 0.2, z, 9, 0.9, 2.6, c, r); k.box(x - 1, 1.1, z, 3, 1.2, 2, 0xf0ece0, r);
+  }
+  return { rects: [] };
+}
+
 // centro (x, z), angolo dell'asse x locale (gradi, come atan2(dz, dx) sulla mappa), costruttore, zona dove togliere gli edifici generici
 const LIST = [
   { id: 'duomo', name: 'Duomo', x: 126, z: 2, ang: 0, make: duomo, ex: [[0, 0, 170, 95]] },
@@ -227,6 +354,17 @@ const LIST = [
   { id: 'sanlorenzo', name: 'San Lorenzo Maggiore', x: -750, z: 680, ang: 95, make: sanLorenzo, ex: [[0, 0, 60, 60]] },
   { id: 'colonne', name: 'Colonne di San Lorenzo', x: -695, z: 678, ang: 95, make: colonne, ex: [[0, 0, 54, 4]] },
   { id: 'santambrogio', name: "Sant'Ambrogio", x: -1116, z: 205, ang: 149, make: santAmbrogio, ex: [[2, 0, 140, 50]] },
+  { id: 'pirelli', name: 'Grattacielo Pirelli', x: 872, z: -2288, ang: -55, make: pirelli, ex: [[0, 0, 74, 24]] },
+  { id: 'unicredit', name: 'Torre Unicredit (Porta Nuova)', x: 5, z: -2158, ang: 49, make: unicredit, ex: [[-20, -10, 90, 50]] },
+  { id: 'bosco', name: 'Bosco Verticale', x: 42, z: -2390, ang: 171, make: bosco, ex: [[0, 0, 36, 24], [-46, -28, 30, 24]] },
+  { id: 'allianz', name: 'Torre Allianz (CityLife)', x: -2548, z: -1489, ang: 137, make: allianz, ex: [[0, 0, 76, 28]] },
+  { id: 'generali', name: 'Torre Generali (CityLife)', x: -2717, z: -1518, ang: 15, make: generali, ex: [[0, 0, 50, 50]] },
+  { id: 'pwc', name: 'Torre PwC (CityLife)', x: -2600, z: -1626, ang: 25, make: pwc, ex: [[0, 0, 56, 34]] },
+  { id: 'centrale', name: 'Stazione Centrale', x: 1089, z: -2352, ang: 35, make: centrale, ex: [[0, -50, 230, 140]] },
+  { id: 'sansiro', name: 'Stadio di San Siro', x: -5163, z: -1546, ang: 112, make: sanSiro, ex: [[0, 0, 290, 230]] },
+  { id: 'arena', name: 'Arena Civica', x: -850, z: -1297, ang: 51, make: arena, ex: [[0, 0, 240, 124]] },
+  { id: 'portaticinese', name: 'Porta Ticinese', x: -757, z: 1278, ang: 5, make: portaTicinese, ex: [[0, 0, 24, 12]] },
+  { id: 'darsena', name: 'Darsena', x: -1043, z: 1216, ang: 0, make: darsena, ex: [] },
 ];
 
 function cross(ax, az, bx, bz, cx, cz, dx, dz) {

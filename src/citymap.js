@@ -1,6 +1,7 @@
 // Mappa della città: strade vere, gare sbloccate e nebbia sulle zone non ancora scoperte.
 // Il progresso (gare sbloccate, record, zone scoperte) resta salvato nel browser.
 import { RACES, project } from './config.js';
+import { LANDMARKS } from './landmarks.js';
 
 const KEY = 'milanorush-progress-v1';
 const FOG_N = 192;
@@ -141,6 +142,16 @@ export class CityMap {
     fx.globalCompositeOperation = 'source-over';
     x.drawImage(fl, rx, rz);
 
+    // monumenti e punti di riferimento: rombo bianco con il nome
+    x.font = '600 10px system-ui'; x.textAlign = 'left'; x.textBaseline = 'middle';
+    for (const L of LANDMARKS) {
+      if (L.id === 'colonne' || L.id === 'darsena') continue;
+      const [qx, qz] = toS(L.x, L.z);
+      if (qx < -20 || qz < -20 || qx > cw + 20 || qz > ch + 20) continue;
+      x.fillStyle = '#fff'; x.strokeStyle = '#222'; x.lineWidth = 1.5;
+      x.beginPath(); x.moveTo(qx, qz - 5); x.lineTo(qx + 5, qz); x.lineTo(qx, qz + 5); x.lineTo(qx - 5, qz); x.closePath(); x.fill(); x.stroke();
+      if (ch > 400) { x.fillStyle = 'rgba(255,255,255,.85)'; x.shadowColor = '#000'; x.shadowBlur = 3; x.fillText(L.name, qx + 7, qz); x.shadowBlur = 0; }
+    }
     // segnaposto delle gare sbloccate
     this.markers = [];
     RACES.forEach((r, i) => {
