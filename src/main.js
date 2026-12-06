@@ -1,6 +1,7 @@
 // Milano Rush: ciclo di gioco, menu e mappa, gara, camera, urti tra veicoli, proiettili e HUD.
 import * as THREE from 'three';
-import { RACES, RACER_COLORS, RACER_NAMES, VEHICLES, WEAPON, VIEW, SURFACES, project } from './config.js';
+import { RACES, RACER_COLORS, RACER_NAMES, VEHICLES, WEAPON, VIEW, SURFACES, project, ORIGIN, KX, KZ } from './config.js';
+import { LANDMARKS } from './landmarks.js';
 import { RoadGraph } from './graph.js';
 import { World } from './world.js';
 import { Racer } from './racer.js';
@@ -35,7 +36,11 @@ const SKY = 0xa9c6dd;
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, VIEW.fog[0], VIEW.fog[1]);
 const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 1400);
-scene.add(new THREE.HemisphereLight(0xe4f0ff, 0x8a7a66, 1.15));
+const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x8a7a66, 1.15);
+scene.add(hemi);
+// luce dei fari: di notte illumina la strada davanti al giocatore
+const headLight = new THREE.PointLight(0xfff1c8, 0, 38, 1.4);
+scene.add(headLight);
 const sun = new THREE.DirectionalLight(0xfff1dc, 1.6);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -75,6 +80,13 @@ const beacon = makeFinishBeacon(); beacon.visible = false; scene.add(beacon);
 // ---- menu ----
 function buildRaceList() {
   const box = $('races'); box.innerHTML = '';
+  if (S.customRace) {
+    const b = document.createElement('button');
+    b.innerHTML = `★ ${S.customRace.name}<small>${S.customRace.desc}</small>`;
+    if (S.race.id === 'custom') b.classList.add('sel');
+    b.onclick = () => selectRace('custom');
+    box.appendChild(b);
+  }
   RACES.forEach((r, i) => {
     const b = document.createElement('button');
     const open = progress.isUnlocked(r.id);
@@ -87,8 +99,46 @@ function buildRaceList() {
   });
 }
 function selectRace(id) {
+  if (id === 'custom' && S.customRace) { S.race = S.customRace; buildRaceList(); return; }
   if (!progress.isUnlocked(id)) return;
   S.race = RACES.find((r) => r.id === id);
+  buildRaceList();
+}
+
+// ---- gara libera: partenza e arrivo scelti dal giocatore (monumento dalla lista o punto toccato sulla mappa) ----
+S.custom = { start: null, end: null }; S.pickStep = 0;
+const unproject = (x, z) => [ORIGIN.lat - z / KZ, ORIGIN.lon + x / KX];
+function setupCustomRace() {
+  for (const id of ['cr-start', 'cr-end']) {
+    const sel = $(id);
+    sel.innerHTML = '<option value="">— scegli —</option>' + LANDMARKS.filter((L) => L.id !== 'colonne').map((L) => `<option value="${L.id}">${L.name}</option>`).join('') + '<option value="map" disabled>📍 punto sulla mappa</option>';
+    sel.onchange = () => {
+      const L = LANDMARKS.find((q) => q.id === sel.value);
+      if (!L) return;
+      S.custom[id === 'cr-start' ? 'start' : 'end'] = { x: L.x, z: L.z, name: L.name };
+      makeCustomRace(false);
+    };
+  }
+  $('cr-pick').onclick = () => { S.pickStep = 1; $('cr-hint').textContent = 'Tocca sulla mappa il punto di PARTENZA'; };
+  $('cr-make').onclick = () => makeCustomRace(true);
+}
+function pickPoint(p) {
+  if (!p) return;
+  const which = S.pickStep === 1 ? 'start' : 'end';
+  S.custom[which] = { x: p.x, z: p.z, name: 'punto sulla mappa' };
+  const sel = $(which === 'start' ? 'cr-start' : 'cr-end'); sel.value = 'map';
+  if (S.pickStep === 1) { S.pickStep = 2; $('cr-hint').textContent = 'Ora tocca il punto di ARRIVO'; }
+  else { S.pickStep = 0; makeCustomRace(true); }
+}
+function makeCustomRace(loud) {
+  const { start, end } = S.custom;
+  if (!start || !end) { if (loud) $('cr-hint').textContent = 'Scegli sia la partenza sia l\'arrivo'; return; }
+  const d = Math.hypot(end.x - start.x, end.z - start.z);
+  if (d < 300) { $('cr-hint').textContent = 'Partenza e arrivo troppo vicini: almeno 300 m'; return; }
+  const nm = (p) => (p.name === 'punto sulla mappa' ? 'punto scelto' : p.name);
+  S.customRace = { id: 'custom', custom: true, name: `${nm(start)} → ${nm(end)}`, desc: `Gara libera · ${(d / 1000).toFixed(1)} km in linea d'aria`, start: unproject(start.x, start.z), end: unproject(end.x, end.z) };
+  S.race = S.customRace;
+  $('cr-hint').textContent = `Gara pronta: ${S.customRace.name}. Premi Via!`;
   buildRaceList();
 }
 function refreshProfile() {
@@ -117,7 +167,11 @@ function buildMenu() {
   $('quit').onclick = () => toMenu();
   $('resume').onclick = () => togglePause(false);
   $('map-close').onclick = () => toggleMap(false);
-  $('citymap').addEventListener('click', (e) => { const id = cityMap && cityMap.hit($('citymap'), e); if (id) selectRace(id); });
+  $('citymap').addEventListener('click', (e) => {
+    if (S.pickStep && cityMap) { pickPoint(cityMap.toWorld($('citymap'), e)); return; }
+    const id = cityMap && cityMap.hit($('citymap'), e); if (id) selectRace(id);
+  });
+  setupCustomRace();
 }
 buildMenu();
 setupApp(progress);
@@ -162,12 +216,47 @@ function toMenu() {
   buildRaceList();
 }
 
+// ---- orario che scorre: 1 ora di gioco = 2 minuti veri; giorno, tramonto e notte ----
+const HOUR_SEC = 120;
+S.hour = 12; S.sunDir = new THREE.Vector3(0.36, 0.84, 0.24);
+// traffico secondo l'ora: punte la mattina e la sera, poco di notte
+function trafficByHour(h) {
+  if (h < 5) return 0.35; if (h < 7) return 0.6; if (h < 9.5) return 1.45; if (h < 17) return 1.0;
+  if (h < 19.5) return 1.45; if (h < 22) return 0.8; return 0.5;
+}
+function setStartHour() {
+  const v = $('opt-hour').value;
+  if (v === 'now') { const d = new Date(); S.hour = d.getHours() + d.getMinutes() / 60; } else S.hour = +v;
+  applyClock(0);
+}
+const SKY_DAY = new THREE.Color(0xa9c6dd), SKY_NIGHT = new THREE.Color(0x0b1226), SKY_DUSK = new THREE.Color(0xe39a6a), tmpC = new THREE.Color();
+function applyClock(dt) {
+  S.hour = (S.hour + dt / HOUR_SEC) % 24;
+  const h = S.hour, ang = ((h - 6) / 12) * Math.PI; // il sole sorge alle 6 e tramonta alle 18
+  const elev = Math.sin(ang), day = Math.min(1, Math.max(0, elev * 2.2 + 0.25));
+  S.sunDir.set(Math.cos(ang) * 0.8, Math.max(0.15, elev), 0.35).normalize();
+  sun.intensity = 0.05 + 1.55 * day;
+  hemi.intensity = 0.3 + 0.85 * day;
+  const dusk = Math.max(0, 1 - Math.abs(elev) * 4) * (day > 0.05 ? 1 : 0.4);
+  tmpC.copy(SKY_NIGHT).lerp(SKY_DAY, day).lerp(SKY_DUSK, dusk * 0.55);
+  scene.background.copy(tmpC); scene.fog.color.copy(tmpC);
+  sun.color.setHex(dusk > 0.3 ? 0xffc48a : 0xfff1dc);
+  headLight.intensity = (1 - day) * 3.2;
+  // cancelli dei parchi: aperti dalle 7 alle 21
+  world.setGates(h < 7 || h >= 21);
+  if (S.trafficBase !== undefined) traffic.density = S.trafficBase * trafficByHour(h);
+  const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
+  $('clock').textContent = `${day < 0.3 ? '🌙' : '☀️'} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
 async function startRace() {
+  setStartHour();
   clearRace();
   show('menu', false); show('results', false); show('loading');
   S.bots = +$('opt-bots').value;
-  traffic.density = +$('opt-traffic').value;
-  Racer.chaos = traffic.density >= 1.5; // in Caos i bot guidano in modo più imprevedibile
+  S.trafficBase = +$('opt-traffic').value;
+  traffic.density = S.trafficBase * trafficByHour(S.hour);
+  Racer.chaos = S.trafficBase >= 1.5; // in Caos i bot guidano in modo più imprevedibile
   renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1';
   const race = S.race;
   const [sx, sz] = project(...race.start);
@@ -194,12 +283,13 @@ async function startRace() {
   for (let i = 0; i < total; i++) {
     const isBot = i > 0;
     const mode = isBot ? (i === 1 ? S.startMode : modes[(i + Math.floor(Math.random() * 4)) % 4]) : S.startMode;
-    const raceIdx = RACES.findIndex((q) => q.id === race.id);
+    const raceIdx = race.custom ? Math.max(0, progress.data.unlocked.length - 1) : RACES.findIndex((q) => q.id === race.id);
     const r = new Racer({ id: i, name: RACER_NAMES[i], color: RACER_COLORS[i], isBot, startMode: mode, scene, world, graph, skill: 0.86 + Math.random() * 0.1 + raceIdx * 0.015, profile: isBot ? botProfile(raceIdx) : (m) => career.profile(m) });
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
     const back = row * 7, lat = side * 2.2;
     r.place(near.x - dx * back + dz * lat, near.z - dz * back - dx * lat, h);
     world.collide(r, r.mode); r.syncMesh(0);
+    r.startDist = Math.hypot(r.x - fx, r.z - fz);
     S.racers.push(r);
   }
   S.player = S.racers[0];
@@ -567,7 +657,8 @@ function updateCamera(dt) {
   const wantFov = 65 + Math.min(14, Math.max(0, p.speed - 12) * 0.45) + (p.boost > 0 ? 8 : 0);
   if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   camera.lookAt(camLook);
-  sun.position.set(p.x + 60, 140, p.z + 40); sun.target.position.set(p.x, 0, p.z);
+  sun.position.set(p.x + S.sunDir.x * 160, Math.max(20, S.sunDir.y * 160), p.z + S.sunDir.z * 160); sun.target.position.set(p.x, 0, p.z);
+  headLight.position.set(p.x + Math.sin(p.h) * 8, 3, p.z - Math.cos(p.h) * 8);
   ground.position.set(p.x, 0, p.z);
 }
 
@@ -586,18 +677,25 @@ function checkFinish() {
   }
   if (S.endTimer > 0) {
     S.endTimer += 1 / 60;
-    if (S.phase !== 'finished' && S.endTimer > 3 && (S.racers.every((r) => r.finished) || S.endTimer > 20)) showResults();
+    // i risultati arrivano subito (2,5 s): chi non è ancora arrivato ha un tempo stimato
+    if (S.phase !== 'finished' && S.endTimer > 2.5) showResults();
   }
 }
 function liveExtra() { return { explored: cityMap ? cityMap.discovered() : 0, racesUnlocked: progress.data.unlocked.length }; }
 const toastQueue = [];
 function announce(list) { for (const a of list) toastQueue.push(`${a.icon} Traguardo: ${a.name}  +${a.reward} 💰`); }
+// tempo stimato di chi è ancora in gara: distanza rimasta (un po' allungata dalle curve) alla sua velocità media
+function estimateTime(r) {
+  const left = Math.hypot(r.x - S.finish.x, r.z - S.finish.z);
+  const rate = Math.max(1.5, ((r.startDist || left) - left) / Math.max(1, S.time)); // metri guadagnati al secondo verso il traguardo
+  return S.time + left / rate;
+}
 function showResults() {
   S.phase = 'finished';
   const st = standings();
   const pos = st.indexOf(S.player) + 1;
   $('res-title').textContent = pos === 1 ? 'Hai vinto! 🏆' : `Sei arrivato ${pos}°`;
-  $('res-table').innerHTML = st.map((r, i) => `<tr class="${r === S.player ? 'me' : ''}"><td>${i + 1}°</td><td>${r.name}</td><td>${r.chain.map((m, k) => (k <= r.chainIdx ? ICON[m] : '')).join('')}</td><td>${r.finished ? fmt(r.finishTime) : `${Math.round(Math.hypot(r.x - S.finish.x, r.z - S.finish.z))} m`}</td></tr>`).join('');
+  $('res-table').innerHTML = st.map((r, i) => `<tr class="${r === S.player ? 'me' : ''}"><td>${i + 1}°</td><td>${r.name}</td><td>${r.chain.map((m, k) => (k <= r.chainIdx ? ICON[m] : '')).join('')}</td><td>${r.finished ? fmt(r.finishTime) : `~${fmt(estimateTime(r))} <small>(${Math.round(Math.hypot(r.x - S.finish.x, r.z - S.finish.z))} m)</small>`}</td></tr>`).join('');
   let note = '';
   if (S.player.finished) {
     if (progress.setBest(S.race.id, S.player.finishTime)) note += `Nuovo record: ${fmt(S.player.finishTime)}. `;
@@ -643,7 +741,9 @@ async function startFree() {
   clearRace();
   show('menu', false); show('results', false); show('loading');
   S.free = true; S.finish = null;
-  traffic.density = +$('opt-traffic').value;
+  S.trafficBase = +$('opt-traffic').value;
+  setStartHour();
+  traffic.density = S.trafficBase * trafficByHour(S.hour);
   renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1';
   // si parte dall'ultima gara scelta (o dal Duomo)
   const [sx, sz] = project(...S.race.start);
@@ -698,7 +798,7 @@ function frame(now) {
   pollPads(dt);
   tick(dt, now);
   if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null, checkpoints: S.phase !== 'menu' ? checkpoints.list : null });
-  else if (S.phase === 'menu' && cityMap && !$('menu').classList.contains('hidden')) cityMap.render($('citymap'), { dt, selected: S.race.id });
+  else if (S.phase === 'menu' && cityMap && !$('menu').classList.contains('hidden')) cityMap.render($('citymap'), { dt, selected: S.race.id, custom: S.custom });
   renderer.render(scene, camera);
 }
 function tick(dt, now) {
@@ -791,7 +891,8 @@ function tick(dt, now) {
     }
     S.revealT -= dt;
     if (S.revealT <= 0 && cityMap) { S.revealT = 0.5; cityMap.reveal(p.x, p.z, 150); }
-    world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius);
+    world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4);
+    if (S.phase === 'race') applyClock(dt);
     updateCamera(dt);
     updateHud(dt);
   } else if (S.phase === 'menu') {

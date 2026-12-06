@@ -108,6 +108,9 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - Auto: 100 punti vita. Moto: 45 e più fragile. Onewheel: 28, lenta ma va sui marciapiedi a piena velocità. A piedi non muori: se ti investono o ti colpiscono resti stordito per qualche secondo (poi 1,5 s di immunità).
 - Le hitbox seguono la sagoma del mezzo (una fila di cerchi lungo la carrozzeria).
 - Fondo: il pavé riduce aderenza e sterzo e fa vibrare la camera; moto e onewheel scivolano sui binari del tram. Più danni prendi, meno sterza il mezzo e più tira da un lato (l'HUD mostra «guida %»).
+- **Gara libera**: nel menu scegli partenza e arrivo dalla lista dei monumenti, oppure premi «📍 Tocca la mappa» e tocca due punti sulla mappa (almeno 300 m di distanza). La gara compare in cima alla lista e paga un po'meno di quelle della carriera.
+- **Orario**: nel menu scegli l'ora di partenza (Adesso, 8:00, 13:00, 18:30, 23:00); il tempo scorre (un'ora di gioco ogni 2 minuti) con alba, tramonto e notte, e l'orologio è sotto il tempo di gara. Il traffico cresce nelle ore di punta (7-9:30 e 17-19:30) e cala di notte. I cancelli di parchi e giardini sono aperti dalle 7 alle 21 e ci passi anche con un mezzo; di notte sono chiusi (a piedi si scavalcano).
+- All'arrivo i risultati compaiono dopo 2 secondi e mezzo: per chi non è ancora arrivato c'è un tempo stimato.
 - Gare a sblocco: si parte da Arco della Pace → Duomo; arrivando tra i primi 3 si sblocca la gara successiva e la nebbia si dirada. Record e zone scoperte restano salvati nel browser.
 - I danni arrivano dagli urti contro edifici, muri, traffico e avversari, e dai proiettili. Finire in un Naviglio rovina il mezzo.
 - Nei primi 5 secondi di gara gli urti non fanno danni.

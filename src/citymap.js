@@ -116,10 +116,12 @@ export class CityMap {
     const grow = (px, pz, m) => { fx0 = Math.min(fx0, px - m); fx1 = Math.max(fx1, px + m); fz0 = Math.min(fz0, pz - m); fz1 = Math.max(fz1, pz + m); };
     for (const r of RACES) if (this.progress.isUnlocked(r.id)) { grow(...project(...r.start), 900); grow(...project(...r.end), 900); }
     if (opts.player) grow(opts.player.x, opts.player.z, 700);
+    if (opts.custom) for (const pt of [opts.custom.start, opts.custom.end]) if (pt) grow(pt.x, pt.z, 900);
     if (opts.full) { fx0 = b.minx; fx1 = b.maxx; fz0 = b.minz; fz1 = b.maxz; }
     const scale = Math.min(cw / (fx1 - fx0), ch / (fz1 - fz0));
     const ox = cw / 2 - ((fx0 + fx1) / 2) * scale, oz = ch / 2 - ((fz0 + fz1) / 2) * scale;
     const toS = (wx, wz) => [ox + wx * scale, oz + wz * scale];
+    this.view = { ox, oz, scale };
     x.fillStyle = '#14171d'; x.fillRect(0, 0, cw, ch);
     const [rx, rz] = toS(b.minx, b.minz);
     x.imageSmoothingEnabled = true;
@@ -172,6 +174,14 @@ export class CityMap {
     if (opts.works) for (const w of opts.works) { const [qx, qz] = toS(w.x, w.z); x.fillStyle = '#ff4d4d'; x.fillRect(qx - 4, qz - 4, 8, 8); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(qx - 4, qz - 4, 8, 8); }
     if (opts.checkpoints) for (const c of opts.checkpoints) { const [qx, qz] = toS(c.x, c.z); x.fillStyle = '#16315e'; x.fillRect(qx - 6, qz - 6, 12, 12); x.strokeStyle = '#ff3a3a'; x.lineWidth = 2; x.strokeRect(qx - 6, qz - 6, 12, 12); x.fillStyle = '#fff'; x.font = 'bold 9px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P', qx, qz + 0.5); }
     if (opts.pads) for (const pd of opts.pads) { const [qx, qz] = toS(pd.x, pd.z); x.fillStyle = pd.ready ? '#29d3ff' : 'rgba(41,211,255,.3)'; x.beginPath(); x.arc(qx, qz, 5, 0, Math.PI * 2); x.fill(); if (pd.ready) { x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke(); } }
+    // gara libera: partenza (P) e arrivo (A) scelti dal giocatore
+    if (opts.custom) for (const [pt, lbl, colr] of [[opts.custom.start, 'P', '#ffd166'], [opts.custom.end, 'A', '#38e07b']]) {
+      if (!pt) continue;
+      const [qx, qz] = toS(pt.x, pt.z);
+      x.fillStyle = colr; x.beginPath(); x.arc(qx, qz, 10, 0, Math.PI * 2); x.fill();
+      x.fillStyle = '#111'; x.font = 'bold 12px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(lbl, qx, qz + 0.5);
+    }
+    if (opts.custom && opts.custom.start && opts.custom.end) { const [a, b2] = [toS(opts.custom.start.x, opts.custom.start.z), toS(opts.custom.end.x, opts.custom.end.z)]; x.setLineDash([4, 4]); x.strokeStyle = '#ffd166'; x.lineWidth = 2; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b2[0], b2[1]); x.stroke(); x.setLineDash([]); }
     if (opts.finish) { const [ex, ez] = toS(opts.finish.x, opts.finish.z); x.strokeStyle = '#38e07b'; x.lineWidth = 3; x.beginPath(); x.arc(ex, ez, 10 + Math.sin(this.t * 4) * 2, 0, Math.PI * 2); x.stroke(); }
     if (opts.player) {
       const [px, pz] = toS(opts.player.x, opts.player.z);
@@ -183,6 +193,12 @@ export class CityMap {
     x.fillStyle = 'rgba(14,16,22,.8)'; x.fillRect(8, ch - 30, 260, 22);
     x.fillStyle = '#cfd3da'; x.font = '12px system-ui'; x.textAlign = 'left';
     x.fillText(`Città scoperta ${(this.discovered() * 100).toFixed(1)}% · ${locked} gare ancora nella nebbia`, 14, ch - 18);
+  }
+  // da un punto toccato sulla mappa alle coordinate della città
+  toWorld(canvas, ev) {
+    if (!this.view) return null;
+    const r = canvas.getBoundingClientRect(), v = this.view;
+    return { x: (ev.clientX - r.left - v.ox) / v.scale, z: (ev.clientY - r.top - v.oz) / v.scale };
   }
   hit(canvas, ev) {
     const r = canvas.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top;

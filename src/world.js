@@ -6,7 +6,7 @@ const CELL = 16;
 const cellKey = (cx, cz) => cx * 100003 + cz;
 
 // tipi di ostacolo
-export const OB_BUILDING = 0, OB_WALL = 1, OB_FENCE = 2, OB_TREE = 3, OB_WRECK = 4;
+export const OB_BUILDING = 0, OB_WALL = 1, OB_FENCE = 2, OB_TREE = 3, OB_WRECK = 4, OB_GATE = 5;
 
 const AREA_COLOR = { 1: 0x6f9a4f, 2: 0x3b7ea1, 3: 0xcfc4b0, 4: 0x4e7a3a, 5: 0x4f8f3a, 6: 0x6d6d6d, 7: 0x7d7064, 8: 0x7f9a6a, 9: 0xa08a6a };
 const AREA_Y = { 1: 0.03, 2: 0.045, 3: 0.035, 4: 0.032, 5: 0.038, 6: 0.036, 7: 0.031, 8: 0.033, 9: 0.034 };
@@ -39,6 +39,7 @@ export class World {
     this.chunks = new Map();     // key -> chunk
     this.pending = new Set();
     this.buildQueue = [];
+    this.budget = 4; this.active = null; // millisecondi per fotogramma dedicati a costruire i chunk
     this.grid = new Map();       // collisioni: cella -> [chunk, indice, ...]
     this.roadGrid = new Map();   // superficie strade: cella -> [chunk, indice, ...]
     this.dynamic = [];           // ostacoli dinamici (rottami)
@@ -51,7 +52,9 @@ export class World {
       tree: new THREE.MeshLambertMaterial({ vertexColors: true }),
       // cancellate: sbarre verticali disegnate su una piccola texture trasparente (si vede attraverso)
       fence: new THREE.MeshLambertMaterial({ vertexColors: true, map: fenceTexture(), alphaTest: 0.5, side: THREE.DoubleSide }),
+      gate: new THREE.MeshLambertMaterial({ color: 0x7a5a2a, vertexColors: true, map: fenceTexture(), alphaTest: 0.5, side: THREE.DoubleSide }),
     };
+    this.gatesClosed = false;
     this.treeGeo = makeTreeGeometry();
     this.available = null;
   }
@@ -61,24 +64,33 @@ export class World {
   }
 
   // ---- streaming ----
-  update(fx, fz, loadR, keepR) {
+  // (ax, az): punto davanti al giocatore (dove sta andando): i chunk lì vicino si caricano per primi
+  update(fx, fz, loadR, keepR, ax = fx, az = fz) {
     const cx = Math.floor(fx / CHUNK), cz = Math.floor(fz / CHUNK);
+    const prio = (kx, kz) => Math.hypot((kx + 0.5) * CHUNK - ax, (kz + 0.5) * CHUNK - az);
     const want = [];
     for (let i = -loadR; i <= loadR; i++) for (let j = -loadR; j <= loadR; j++) {
       const k = chunkKey(cx + i, cz + j);
       if (!this.available.has(k) || this.chunks.has(k) || this.pending.has(k)) continue;
-      want.push([i * i + j * j, k]);
+      want.push([prio(cx + i, cz + j), k]);
     }
     want.sort((a, b) => a[0] - b[0]);
-    for (const [, k] of want.slice(0, 4)) this.fetchChunk(k);
+    for (const [, k] of want) { if (this.pending.size >= 6) break; this.fetchChunk(k); }
     for (const [k, ch] of this.chunks) {
       if (Math.abs(ch.cx - cx) > keepR || Math.abs(ch.cz - cz) > keepR) this.unload(k);
     }
-    // costruisce al massimo un chunk per fotogramma
-    if (this.buildQueue.length) {
-      this.buildQueue.sort((a, b) => (Math.hypot(a.cx - cx, a.cz - cz) - Math.hypot(b.cx - cx, b.cz - cz)));
-      const item = this.buildQueue.shift();
-      if (!this.chunks.has(item.key)) this.build(item.key, item.data);
+    // costruzione a passi con un tetto di tempo per fotogramma (niente scatti mentre si guida)
+    const t0 = performance.now();
+    while (performance.now() - t0 < this.budget) {
+      if (this.active && this.activeCh && this.activeCh.dead) this.active = null;
+      if (!this.active) {
+        if (!this.buildQueue.length) break;
+        this.buildQueue.sort((a, b) => prio(a.cx, a.cz) - prio(b.cx, b.cz));
+        const item = this.buildQueue.shift();
+        if (this.chunks.has(item.key) || Math.abs(item.cx - cx) > keepR || Math.abs(item.cz - cz) > keepR) continue;
+        this.active = this.buildSteps(item.key, item.data);
+      }
+      if (this.active.next().done) this.active = null;
     }
   }
   async preload(fx, fz, r, onProgress) {
@@ -103,6 +115,7 @@ export class World {
   unload(k) {
     const ch = this.chunks.get(k);
     if (!ch) return;
+    ch.dead = true; // se era a metà costruzione, la costruzione si ferma
     this.scene.remove(ch.group);
     ch.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     for (const key of ch.cells) { const l = this.grid.get(key); if (l) { const f = []; for (let i = 0; i < l.length; i += 2) if (l[i] !== ch) f.push(l[i], l[i + 1]); f.length ? this.grid.set(key, f) : this.grid.delete(key); } }
@@ -111,10 +124,16 @@ export class World {
   }
 
   // ---- costruzione mesh e collisioni di un chunk ----
-  build(key, data) {
+  // costruzione completa e immediata (caricamento iniziale)
+  build(key, data) { const g = this.buildSteps(key, data); while (!g.next().done); }
+  // costruzione a passi: ogni yield è una pausa, così un chunk si costruisce in più fotogrammi senza scatti.
+  // Il chunk resta invisibile finché non è finito.
+  *buildSteps(key, data) {
     const [cx, cz] = key.split('_').map(Number);
     const ch = { key, cx, cz, group: new THREE.Group(), segs: [], cells: new Set(), roads: [], roadCells: new Set(), water: [], foot: [] };
+    ch.group.visible = false; this.scene.add(ch.group); this.chunks.set(key, ch); this.activeCh = ch;
     const addSeg = (x0, z0, x1, z1, type, r = 0) => {
+      if (ch.dead) return;
       const idx = ch.segs.length; ch.segs.push([x0, z0, x1, z1, type, r]);
       const pad = r + 0.01;
       const a0 = Math.floor((Math.min(x0, x1) - pad) / CELL), a1 = Math.floor((Math.max(x0, x1) + pad) / CELL);
@@ -129,13 +148,16 @@ export class World {
     const wp = [], wn = [], wc = [], wuv = [], rp = [], rn = [], rc = [];
     const col = new THREE.Color();
     // passaggi sotto gli edifici (androni, portici): dove una di queste strade attraversa un muro, il muro ha un varco ad arco
-    const passSegs = [];
-    for (const rd of data.r) {
+    // i varchi arrivano già calcolati dall'importazione (data.g, anche per strade che stanno nei chunk vicini)
+    const passSegs = data.g ? data.g.slice() : [];
+    if (!data.g) for (const rd of data.r) {
       if (!(rd[2] & 64)) continue;
       const w = rd[1], p = rd.slice(4);
       for (let k = 0; k + 3 < p.length; k += 2) passSegs.push([p[k], p[k + 1], p[k + 2], p[k + 3], w / 2 + 0.7]);
     }
+    let nb = 0;
     for (const b of data.b) {
+      if (++nb % 20 === 0) yield;
       const h = b[0], minH = b[1], id = b[2];
       let pts = b.slice(3);
       if (this.excludeZones && this.excluded(pts)) continue; // al suo posto c'è un monumento
@@ -206,6 +228,7 @@ export class World {
     }
     if (wp.length) ch.group.add(mesh(this.mat.wall, wp, wn, wc, wuv));
     if (rp.length) ch.group.add(mesh(this.mat.roof, rp, rn, rc));
+    yield;
 
     // --- aree ---
     const ap = [], an = [], ac = [];
@@ -227,6 +250,7 @@ export class World {
       if (kind === 1 || kind === 4 || kind === 8) scatterTrees(pts, kind === 4 ? 80 : 320, trees, (a.length * 7919) | 0, kind === 1 ? 130 : 0);
     }
     if (ap.length) ch.group.add(mesh(this.mat.flat, ap, an, ac));
+    yield;
 
     // --- strade ---
     const sp = [], sn = [], sc = [];
@@ -252,6 +276,7 @@ export class World {
       if (flags & 16) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
     }
     if (sp.length) ch.group.add(mesh(this.mat.flat, sp, sn, sc));
+    yield;
 
     // --- marciapiedi rialzati con cordolo lungo le strade carrabili (interrotti agli incroci) ---
     {
@@ -277,7 +302,9 @@ export class World {
         }
         return false;
       };
+      let nr = 0;
       for (const rd of ch.roads) {
+        if (++nr % 25 === 0) yield;
         if (rd.cls < 3 || rd.cls > 8 || (rd.flags & 96)) continue; // niente marciapiedi sui ponti e sotto gli edifici
         const sw = rd.cls <= 5 ? 2.6 : 1.9, hw = rd.w / 2, p = rd.pts;
         for (let i = 0; i + 3 < p.length; i += 2) {
@@ -302,9 +329,39 @@ export class World {
       }
       if (P.length) ch.group.add(mesh(this.mat.roof, P, N, C));
     }
+    yield;
 
     // --- linee: canali, binari, muri, recinzioni ---
-    const lp = [], ln = [], lc = [], bp = [], bn = [], bc = [], fp = [], fn = [], fc = [], fuv = [];
+    const lp = [], ln = [], lc = [], bp = [], bn = [], bc = [], fp = [], fn = [], fc = [], fuv = [], gp = [], gn = [], gc = [], guv = [];
+    // cancelli: dove una strada o un vialetto attraversa un muro o una cancellata (aperti di giorno, chiusi di notte)
+    const crossRoads = [];
+    for (const rd of data.r) { if (rd[0] < 3 || (rd[2] & 32)) continue; const p = rd.slice(4); for (let k = 0; k + 3 < p.length; k += 2) crossRoads.push([p[k], p[k + 1], p[k + 2], p[k + 3], Math.min(4, rd[1] / 2 + 0.6)]); }
+    const gatePieces = (x0, z0, x1, z1) => {
+      const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz) || 1, gaps = [];
+      for (const s of crossRoads) {
+        if (Math.max(s[0], s[2]) < Math.min(x0, x1) - 1 || Math.min(s[0], s[2]) > Math.max(x0, x1) + 1 || Math.max(s[1], s[3]) < Math.min(z0, z1) - 1 || Math.min(s[1], s[3]) > Math.max(z0, z1) + 1) continue;
+        const t = segCross(x0, z0, x1, z1, s[0], s[1], s[2], s[3]);
+        if (t === null) continue;
+        const half = s[4] / L; gaps.push([Math.max(0, t - half), Math.min(1, t + half)]);
+      }
+      if (!gaps.length) return [[0, 1, false]];
+      gaps.sort((a, b) => a[0] - b[0]);
+      const out = []; let cur = 0;
+      for (const [g0, g1] of gaps) { if (g0 > cur) out.push([cur, g0, false]); if (g1 > cur) { out.push([Math.max(cur, g0), g1, true]); cur = g1; } }
+      if (cur < 1) out.push([cur, 1, false]);
+      return out;
+    };
+    const piecesDo = (pts, hgt, fn2) => {
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        const x0 = pts[i], z0 = pts[i + 1], x1 = pts[i + 2], z1 = pts[i + 3];
+        for (const [t0, t1, gate] of gatePieces(x0, z0, x1, z1)) {
+          if (t1 - t0 < 1e-3) continue;
+          const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0, bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+          if (gate) { fenceQuad(ax, az, bx, bz, hgt * 0.85, col, gp, gn, gc, guv); addSeg(ax, az, bx, bz, OB_GATE); }
+          else fn2(ax, az, bx, bz);
+        }
+      }
+    };
     for (const l of data.l) {
       const kind = l[0], w = l[1], pts = l.slice(2);
       if (kind === 1 || kind === 2) {
@@ -314,23 +371,18 @@ export class World {
       else if (kind === 4) { col.setHex(0x6e6259); ribbon(pts, w, 0.07, col, lp, ln, lc, false); col.setHex(0x4a4440); railPair(pts, 0.72, 0.075, col, mp, mn, mc); }
       else if (kind === 5) {
         col.setHex(0xb9a88f);
-        for (let i = 0; i + 3 < pts.length; i += 2) {
-          wallQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], 2.2, col, bp, bn, bc);
-          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], OB_WALL);
-        }
+        piecesDo(pts, 2.2, (ax, az, bx, bz) => { wallQuad(ax, az, bx, bz, 2.2, col, bp, bn, bc); addSeg(ax, az, bx, bz, OB_WALL); });
       } else if (kind === 6) {
         // cancellata alta 2,6 m (come quelle dei parchi milanesi), a sbarre
         col.setHex(0x2c302b);
-        for (let i = 0; i + 3 < pts.length; i += 2) {
-          fenceQuad(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], 2.6, col, fp, fn, fc, fuv);
-          addSeg(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], OB_FENCE);
-        }
+        piecesDo(pts, 2.6, (ax, az, bx, bz) => { fenceQuad(ax, az, bx, bz, 2.6, col, fp, fn, fc, fuv); addSeg(ax, az, bx, bz, OB_FENCE); });
       }
     }
     if (lp.length) ch.group.add(mesh(this.mat.flat, lp, ln, lc));
     if (mp.length) ch.group.add(mesh(this.mat.flat, mp, mn, mc));
     if (bp.length) { const m = mesh(this.mat.roof, bp, bn, bc); ch.group.add(m); }
     if (fp.length) { const m = mesh(this.mat.fence, fp, fn, fc, fuv); m.castShadow = false; ch.group.add(m); }
+    if (gp.length) { const m = mesh(this.mat.gate, gp, gn, gc, guv); m.castShadow = false; m.visible = this.gatesClosed; ch.group.add(m); ch.gateMesh = m; }
 
     // --- alberi ---
     if (trees.length) {
@@ -346,8 +398,7 @@ export class World {
       ch.group.add(inst);
     }
     ch.group.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; o.matrixAutoUpdate = false; o.updateMatrix(); } });
-    this.scene.add(ch.group);
-    this.chunks.set(key, ch);
+    ch.group.visible = true;
   }
 
   // ---- interrogazioni ----
@@ -376,7 +427,8 @@ export class World {
       for (let i = 0; i < l.length; i += 2) {
         const seg = l[i].segs[l[i + 1]];
         const t = seg[4];
-        if (mode === 'foot' && (t === OB_FENCE || t === OB_WALL)) {
+        if (t === OB_GATE && !this.gatesClosed) continue; // cancello aperto: si passa
+        if (mode === 'foot' && (t === OB_FENCE || t === OB_WALL || t === OB_GATE)) {
           if (body && this.touches(c, seg, r)) body.vaultHit = true;
           continue;
         }
@@ -436,6 +488,12 @@ export class World {
       for (let i = 0; i < pts.length; i += 2) { bx0 = Math.min(bx0, pts[i]); bx1 = Math.max(bx1, pts[i]); bz0 = Math.min(bz0, pts[i + 1]); bz1 = Math.max(bz1, pts[i + 1]); }
       this.staticFoot.push({ pts, bx0, bz0, bx1, bz1 });
     }
+  }
+  // apre o chiude tutti i cancelli (di parchi, giardini e cortili)
+  setGates(closed) {
+    if (closed === this.gatesClosed) return;
+    this.gatesClosed = closed;
+    for (const ch of this.chunks.values()) if (ch.gateMesh) ch.gateMesh.visible = closed;
   }
   // il punto è dentro un edificio?
   insideBuilding(x, z) {

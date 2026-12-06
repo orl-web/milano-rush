@@ -24,7 +24,7 @@
     <div id="hud-top">
       <div id="pos" class="pill">1/4</div>
       <div id="compass"><div id="compass-arrow"><svg viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></div><div id="dist">—</div><div id="dist-label">al traguardo</div></div>
-      <div id="time" class="pill">0:00.0</div>
+      <div id="time-col"><div id="time" class="pill">0:00.0</div><div id="clock" class="pill">☀️ 12:00</div></div>
     </div>
     <div id="hud-bottom">
       <div id="chain"></div>
@@ -53,6 +53,8 @@
       <canvas id="citymap"></canvas>
       <h3>Gara</h3>
       <div id="races" class="grid"></div>
+      <h3>Gara libera <small id="cr-hint" class="hint">scegli partenza e arrivo dalla lista, oppure tocca due punti sulla mappa</small></h3>
+      <div class="row custom-race"><label>Partenza <select id="cr-start"></select></label><label>Arrivo <select id="cr-end"></select></label><button id="cr-pick">📍 Tocca la mappa</button><button id="cr-make">✔ Crea la gara</button></div>
       <h3>Parti con</h3>
       <div id="vehicles" class="row">
         <button data-v="car" class="sel">🚗 Auto <em></em><small>auto → moto → leggero → piedi</small></button>
@@ -64,6 +66,7 @@
       <div class="row opts">
         <label>Avversari <select id="opt-bots"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
         <label>Traffico <select id="opt-traffic"><option value="0.4">Leggero</option><option value="1" selected>Normale</option><option value="1.6">Caos</option></select></label>
+        <label>Ora <select id="opt-hour"><option value="now" selected>Adesso</option><option value="8">8:00 punta</option><option value="13">13:00</option><option value="18.5">18:30 tramonto</option><option value="23">23:00 notte</option></select></label>
         <label>Ombre <select id="opt-shadows"><option value="1" selected>Sì</option><option value="0">No</option></select></label>
       </div>
       <div class="row two"><button id="start" class="big" disabled>Caricamento mappa…</button><button id="explore" class="big alt">🗺️ Esplora la città</button></div>

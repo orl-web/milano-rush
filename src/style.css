@@ -194,3 +194,21 @@ body.touch #toast { font-size: 18px; }
   body.touch #hud-bottom { top: 108px; }
   #t-go { bottom: 150px; }
 }
+/* bussola compatta: freccia a sinistra, distanza e scritta a destra (occupa meno spazio in altezza) */
+#compass { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left; padding: 6px 16px 6px 12px; min-width: 0; }
+#compass-arrow { grid-row: 1 / span 2; width: 38px; height: 48px; margin: 0; }
+#dist { line-height: 1.05; }
+#dist-label { line-height: 1.2; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { #compass { column-gap: 8px; padding: 4px 10px 4px 8px; } #compass-arrow { width: 28px; height: 36px; } #dist-label { font-size: 9px; letter-spacing: 1px; max-width: 110px; } }
+/* orologio della città sotto il tempo di gara */
+#time-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#clock { font-size: 14px; padding: 4px 10px; font-weight: 700; }
+@media (max-width: 640px) { #clock { font-size: 12px; padding: 3px 8px; } }
+/* i pulsanti piccoli del telefono stanno sotto tempo e orologio */
+#touch-top { top: max(100px, env(safe-area-inset-top)); }
+@media (max-height: 460px) { #touch-top { top: 86px; } }
+/* gara libera */
+.custom-race { flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.custom-race label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; flex: 1 1 140px; }
+.custom-race select { width: 100%; }
+.custom-race button { flex: 1 1 140px; }
