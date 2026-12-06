@@ -100,7 +100,7 @@ Nei menu la croce o la levetta spostano la selezione (bordo giallo), A conferma,
 
 ### Telefono e tablet
 
-Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIFT** (a piedi diventa ✹ e spara). In alto a destra ci sono pausa, mappa, camera, ↺ rimettiti in strada e 🚶 scendi dal mezzo. In Esplora, vicino a un segnaposto, compare il pulsante «▶ Gara». Velocità, vita e mezzi rimasti stanno in alto a sinistra, così i pollici non li coprono. Se colleghi un controller, i pulsanti a schermo spariscono.
+Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIFT** (a piedi diventa ✹ e spara). In alto a destra ci sono pausa, mappa, camera, ↺ rimettiti in strada e 🚶 scendi dal mezzo (in colonna col telefono in verticale, in riga col telefono in orizzontale, così non toccano il gas). In Esplora, vicino a un segnaposto, compare il pulsante «▶ Gara». Velocità, vita e mezzi rimasti stanno in alto a sinistra, così i pollici non li coprono. Se colleghi un controller, i pulsanti a schermo spariscono.
 
 ## Regole
 
