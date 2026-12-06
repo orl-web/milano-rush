@@ -63,6 +63,24 @@ export class Pads {
 
   hit(b) { return this.pressed.has(b); }
 
+  // schermo diviso: stato di ogni controller collegato (0 = il primo, 1 = il secondo, ...)
+  pollSlots() {
+    const list = navigator.getGamepads ? [...navigator.getGamepads()].filter((g) => g && g.connected) : [];
+    this.slotsPrev = this.slotsPrev || [];
+    this.slots = list.map((pad, i) => {
+      const btn = (k) => pad.buttons[k] || { pressed: false, value: 0 };
+      const now = new Set(); for (let k = 0; k < pad.buttons.length; k++) if (btn(k).pressed) now.add(k);
+      const prev = this.slotsPrev[i] || new Set(), pressed = new Set([...now].filter((k) => !prev.has(k)));
+      this.slotsPrev[i] = now;
+      let ax = pad.axes[0] || 0; ax = Math.abs(ax) < DEAD ? 0 : Math.sign(ax) * (Math.abs(ax) - DEAD) / (1 - DEAD);
+      const dpadX = (now.has(B.RIGHT) ? 1 : 0) - (now.has(B.LEFT) ? 1 : 0);
+      const thr = Math.max(btn(B.RT).value, now.has(B.RT) ? 1 : 0), brk = Math.max(btn(B.LT).value, now.has(B.LT) ? 1 : 0);
+      return { steer: dpadX || Math.sign(ax) * Math.pow(Math.abs(ax), 1.4), throttle: thr < 0.05 ? 0 : thr, brake: brk < 0.05 ? 0 : brk, handbrake: now.has(B.A) || now.has(B.RB), sprint: now.has(B.X) || now.has(B.L3), hit: (k) => pressed.has(k) };
+    });
+    this.slotsPrev.length = list.length;
+    return this.slots;
+  }
+
   // vibrazione (se il browser e il controller la supportano)
   rumble(strong, weak = strong, ms = 120) {
     const a = this.pad && this.pad.vibrationActuator;

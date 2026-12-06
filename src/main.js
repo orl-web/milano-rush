@@ -254,10 +254,12 @@ async function startRace() {
   clearRace();
   show('menu', false); show('results', false); show('loading');
   S.bots = +$('opt-bots').value;
+  S.humans = Math.max(1, Math.min(4, +$('opt-players').value || 1)); // schermo diviso: da 1 a 4 giocatori
   S.trafficBase = +$('opt-traffic').value;
   traffic.density = S.trafficBase * trafficByHour(S.hour);
   Racer.chaos = S.trafficBase >= 1.5; // in Caos i bot guidano in modo più imprevedibile
-  renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1';
+  // con 3-4 riquadri la scena si disegna 3-4 volte: niente ombre per restare fluidi
+  renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1' && S.humans <= 2;
   const race = S.race;
   const [sx, sz] = project(...race.start);
   let [fx, fz] = project(...race.end);
@@ -279,10 +281,10 @@ async function startRace() {
   if (dx * (fx - sx) + dz * (fz - sz) < 0) { dx = -dx; dz = -dz; }
   const h = Math.atan2(dx, -dz);
   const modes = ['car', 'moto', 'onewheel', 'foot'];
-  const total = S.bots + 1;
+  const total = Math.min(RACER_NAMES.length, S.bots + S.humans);
   for (let i = 0; i < total; i++) {
-    const isBot = i > 0;
-    const mode = isBot ? (i === 1 ? S.startMode : modes[(i + Math.floor(Math.random() * 4)) % 4]) : S.startMode;
+    const isBot = i >= S.humans;
+    const mode = isBot ? (i === S.humans ? S.startMode : modes[(i + Math.floor(Math.random() * 4)) % 4]) : S.startMode;
     const raceIdx = race.custom ? Math.max(0, progress.data.unlocked.length - 1) : RACES.findIndex((q) => q.id === race.id);
     const r = new Racer({ id: i, name: RACER_NAMES[i], color: RACER_COLORS[i], isBot, startMode: mode, scene, world, graph, skill: 0.86 + Math.random() * 0.1 + raceIdx * 0.015, profile: isBot ? botProfile(raceIdx) : (m) => career.profile(m) });
     const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
@@ -290,9 +292,11 @@ async function startRace() {
     r.place(near.x - dx * back + dz * lat, near.z - dz * back - dx * lat, h);
     world.collide(r, r.mode); r.syncMesh(0);
     r.startDist = Math.hypot(r.x - fx, r.z - fz);
+    if (!isBot && S.humans > 1) r.name = `G${i + 1}`;
     S.racers.push(r);
   }
   S.player = S.racers[0];
+  setupViews(S.racers.slice(0, S.humans));
   parking.start(sx, sz, (Math.random() * 1e9) | 0, [{ x: near.x, z: near.z }]);
   traffic.seed = (Math.random() * 1e9) | 0;
   traffic.fill(sx, sz);
@@ -303,7 +307,7 @@ async function startRace() {
   beacon.position.set(fx, 0, fz);
   beacon.rotation.y = -Math.atan2(sx - fx, -(sz - fz));
   beacon.visible = true;
-  S.time = 0; S.countdown = 3.5; S.phase = 'countdown'; S.endTimer = 0;
+  S.time = 0; S.countdown = 3.5; S.phase = 'countdown'; S.endTimer = 0; S.firstHumanT = undefined;
   S.run = { stuns: 0, pads: 0, knocks: 0, km: 0, drifts: 0, potholes: 0 };
   show('loading', false); show('hud');
   if (IS_TOUCH) show('touch');
@@ -320,6 +324,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') S.camMode = (S.camMode + 1) % 3;
   if (e.code === 'KeyR' && S.phase === 'race') resetPlayer();
   if (e.code === 'KeyG' && S.phase === 'race') abandonVehicle();
+  // giocatore 2 sulla stessa tastiera: , rimettiti in strada · . scendi dal mezzo
+  if (S.humans > 1 && S.phase === 'race' && e.code === 'Comma') resetPlayer(S.racers[1]);
+  if (S.humans > 1 && S.phase === 'race' && e.code === 'Period') abandonVehicle(S.racers[1]);
+  if (e.code === 'ControlRight') e.preventDefault();
   if (e.code === 'Enter' || e.code === 'KeyE') startMarkerRace();
   if (e.code === 'KeyM' && (S.phase === 'race' || S.phase === 'paused' || S.phase === 'menu')) toggleMap(!S.mapOpen);
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -366,12 +374,14 @@ gp.onConnect = (on, id) => {
 gp.onActive = (on) => { document.body.classList.toggle('gp', on); updateKeyHint(); };
 function toastAny(msg) { if (S.phase === 'race' || S.phase === 'countdown') toast(msg, 2.5); else { const n = $('gp-note'); n.textContent = msg; n.classList.add('show'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('show'), 2500); } }
 function updateKeyHint() {
+  if (S.humans > 1) { $('keys').textContent = 'G1: WASD · Spazio drift/spara · Shift sinistro scatto · G scendi · R strada  |  G2: frecce · Ctrl destro drift/spara · Shift destro scatto · . scendi · , strada  |  G3 e G4: controller 3 e 4 (anche G1 e G2 possono usare i controller 1 e 2)'; return; }
   $('keys').textContent = gp.active
     ? 'RT gas · LT freno · levetta sterzo · A freno a mano e drift / spara · X scatto · LB rimettiti in strada · B scendi dal mezzo · Y camera (inizia gara in Esplora) · View mappa · Start pausa'
     : 'W/↑ gas · S/↓ freno · A D sterzo · Spazio freno a mano e drift (tienilo in curva, poi gas: turbo!) / spara · Shift scatto · R rimettiti in strada · G scendi dal mezzo · M mappa · Invio inizia gara (Esplora) · C camera · Esc pausa';
 }
 function pollPads(dt) {
   gp.poll(dt);
+  gp.pollSlots();
   if (!gp.connected) return;
   const inGame = S.phase === 'race' || S.phase === 'countdown';
   if (gp.hit(PB.START)) {
@@ -384,6 +394,8 @@ function pollPads(dt) {
     if (gp.hit(PB.Y)) { if (S.free && S.nearMarker) startMarkerRace(); else S.camMode = (S.camMode + 1) % 3; }
     if (gp.hit(PB.LB) && S.phase === 'race') resetPlayer();
     if (gp.hit(PB.B) && S.phase === 'race') abandonVehicle();
+    // schermo diviso: dal secondo controller in poi, ognuno comanda il suo giocatore
+    if (S.humans > 1 && S.phase === 'race') gp.slots.forEach((sl, k) => { const r = k > 0 && k < S.humans ? S.racers[k] : null; if (!r) return; if (sl.hit(PB.LB)) resetPlayer(r); if (sl.hit(PB.B)) abandonVehicle(r); });
     return;
   }
   menuNav(gp, (id) => {
@@ -393,25 +405,35 @@ function pollPads(dt) {
   });
 }
 
+// comandi del giocatore i: G1 tastiera (WASD, e frecce se gioca da solo) + touch + controller 1; G2 frecce + controller 2; G3, G4 controller 3 e 4
+function readHumanInput(p, i) {
+  if (i === 0) return readPlayerInput(p);
+  const c = p.ctrl, sl = (gp.slots || [])[i] || { steer: 0, throttle: 0, brake: 0, handbrake: false, sprint: false };
+  const kb = i === 1;
+  const up = kb && keys.has('ArrowUp'), down = kb && keys.has('ArrowDown'), ks = kb ? (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0) : 0;
+  const fire = (kb && (keys.has('ControlRight') || keys.has('Numpad0'))) || sl.handbrake;
+  c.throttle = Math.max(up ? 1 : 0, sl.throttle); c.brake = Math.max(down ? 1 : 0, sl.brake); c.steer = ks || sl.steer;
+  c.sprint = (kb && keys.has('ShiftRight')) || sl.sprint;
+  c.handbrake = p.mode !== 'foot' && fire; c.fire = p.mode === 'foot' && fire;
+}
 function readPlayerInput(p) {
   const c = p.ctrl;
-  const up = keys.has('KeyW') || keys.has('ArrowUp') || touch.gas, down = keys.has('KeyS') || keys.has('ArrowDown') || touch.brake;
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') || touch.left, right = keys.has('KeyD') || keys.has('ArrowRight') || touch.right;
+  const solo = !(S.humans > 1); // con più giocatori le frecce sono del giocatore 2
+  const up = keys.has('KeyW') || (solo && keys.has('ArrowUp')) || touch.gas, down = keys.has('KeyS') || (solo && keys.has('ArrowDown')) || touch.brake;
+  const left = keys.has('KeyA') || (solo && keys.has('ArrowLeft')) || touch.left, right = keys.has('KeyD') || (solo && keys.has('ArrowRight')) || touch.right;
   const space = keys.has('Space') || touch.fire;
   const g = gp.state;
   const ks = (right ? 1 : 0) - (left ? 1 : 0);
   c.throttle = Math.max(up ? 1 : 0, g.throttle); c.brake = Math.max(down ? 1 : 0, g.brake); c.steer = ks || g.steer;
-  c.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!touch.gas || g.sprint;
+  c.sprint = keys.has('ShiftLeft') || (solo && keys.has('ShiftRight')) || !!touch.gas || g.sprint;
   c.handbrake = p.mode !== 'foot' && (space || g.handbrake);
   c.fire = p.mode === 'foot' && (space || keys.has('KeyF') || g.handbrake);
 }
 // scendi dal mezzo e prosegui a piedi (perdi questo mezzo e i successivi)
-function abandonVehicle() {
-  const p = S.player;
-  if (p && p.abandon()) { toast('Sei sceso: prosegui a piedi. Trova un selettore per un nuovo mezzo', 2.8); updateChainHud(); }
+function abandonVehicle(p = S.player) {
+  if (p && p.abandon()) { toast(S.humans > 1 ? `${p.name} è sceso dal mezzo` : 'Sei sceso: prosegui a piedi. Trova un selettore per un nuovo mezzo', 2.8); updateChainHud(); }
 }
-function resetPlayer() {
-  const p = S.player;
+function resetPlayer(p = S.player) {
   const n = graph.nearest(p.x, p.z, p.prof.route, 500);
   if (!n) return;
   const pts = graph.edgePoints(n.e);
@@ -419,7 +441,7 @@ function resetPlayer() {
   let h = Math.atan2(dx, -dz);
   if (S.finish) { const toF = Math.atan2(S.finish.x - n.x, -(S.finish.z - n.z)); if (Math.cos(h - toF) < 0) h += Math.PI; }
   p.place(n.x, n.z, h); p.stun = 1.2; p.invuln = 2;
-  toast('Rimesso in strada (−1,2 s)');
+  toast(S.humans > 1 ? `${p.name} rimesso in strada` : 'Rimesso in strada (−1,2 s)');
 }
 
 // ---- proiettili e scintille ----
@@ -627,9 +649,65 @@ function cameraTarget(p) {
   if (S.camMode === 2) { return [new THREE.Vector3(p.x - fx * 2, 70, p.z - fz * 2 + 0.01), new THREE.Vector3(p.x + fx * 8, 0, p.z + fz * 8)]; }
   return [new THREE.Vector3(p.x - fx * dist, height, p.z - fz * dist), new THREE.Vector3(p.x + fx * 6, 1.2, p.z + fz * 6)];
 }
-function snapCamera() { const [a, b] = cameraTarget(S.player); camPos.copy(a); camLook.copy(b); camera.position.copy(camPos); camera.lookAt(camLook); }
+function snapCamera() { for (const v of S.views) { const [a, b] = cameraTarget(v.p); v.pos.copy(a); v.look.copy(b); v.cam.position.copy(a); v.cam.lookAt(b); } }
+// ---- schermo diviso: una camera e un riquadro per ogni giocatore ----
+S.views = [{ p: null, cam: camera, pos: camPos, look: camLook }];
+function setupViews(humans) {
+  const box = $('views-hud'); box.innerHTML = '';
+  S.views = humans.map((p, i) => {
+    const v = { p, cam: i === 0 ? camera : new THREE.PerspectiveCamera(65, 1, 0.3, 1400), pos: i === 0 ? camPos : new THREE.Vector3(), look: i === 0 ? camLook : new THREE.Vector3(), arrow: null };
+    if (humans.length > 1) {
+      const el = document.createElement('div'); el.className = 'vhud';
+      el.innerHTML = `<b class="vname" style="background:#${p.color.toString(16).padStart(6, '0')}">${p.name}</b><span class="varrow"><svg viewBox="0 0 48 64"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="vdist"></span><span class="vpos"></span><span class="vspeed"></span><span class="vchain"></span>`;
+      box.appendChild(el); v.hud = el;
+    }
+    return v;
+  });
+  document.body.classList.toggle('split', humans.length > 1); document.body.classList.toggle('quad', humans.length > 2);
+  layoutViews(); updateKeyHint();
+}
+// rettangoli dei riquadri (in pixel CSS, origine in alto a sinistra): 2 = sopra/sotto, 3-4 = quattro quadranti
+function viewRects(n) {
+  const W = window.innerWidth, H = window.innerHeight;
+  if (n <= 1) return [[0, 0, W, H]];
+  if (n === 2) return [[0, 0, W, H / 2], [0, H / 2, W, H / 2]];
+  return [[0, 0, W / 2, H / 2], [W / 2, 0, W / 2, H / 2], [0, H / 2, W / 2, H / 2], [W / 2, H / 2, W / 2, H / 2]].slice(0, n);
+}
+function layoutViews() {
+  const rects = viewRects(S.views.length);
+  S.views.forEach((v, i) => {
+    const [x, y, w, h] = rects[i];
+    v.cam.aspect = w / h; v.cam.updateProjectionMatrix();
+    if (v.hud) Object.assign(v.hud.style, { left: `${x + 8}px`, top: `${y + 8}px` });
+  });
+}
+window.addEventListener('resize', layoutViews);
+function renderViews() {
+  const inRace = S.phase === 'countdown' || S.phase === 'race' || S.phase === 'finished' || S.phase === 'paused';
+  if (!inRace || S.views.length <= 1) {
+    const a = window.innerWidth / window.innerHeight;
+    if (Math.abs(camera.aspect - a) > 1e-3) { camera.aspect = a; camera.updateProjectionMatrix(); }
+    renderer.render(scene, camera); return;
+  }
+  const rects = viewRects(S.views.length), H = window.innerHeight;
+  renderer.setScissorTest(true);
+  S.views.forEach((v, i) => {
+    const [x, y, w, h] = rects[i];
+    renderer.setViewport(x, H - y - h, w, h); renderer.setScissor(x, H - y - h, w, h);
+    renderer.render(scene, v.cam);
+  });
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, H);
+}
 function updateCamera(dt) {
+  for (const v of S.views) updateView(v, dt);
   const p = S.player;
+  sun.position.set(p.x + S.sunDir.x * 160, Math.max(20, S.sunDir.y * 160), p.z + S.sunDir.z * 160); sun.target.position.set(p.x, 0, p.z);
+  headLight.position.set(p.x + Math.sin(p.h) * 8, 3, p.z - Math.cos(p.h) * 8);
+  ground.position.set(p.x, 0, p.z);
+}
+function updateView(v, dt) {
+  const p = v.p, camera = v.cam, camPos = v.pos, camLook = v.look;
   const [a, b] = cameraTarget(p);
   // la camera non entra nei palazzi: si avvicina al mezzo finché la vista è libera
   let clipped = false;
@@ -652,14 +730,11 @@ function updateCamera(dt) {
   const sf = SURFACES[p.surf ? p.surf.surf : 0];
   const shake = p.mode !== 'foot' && sf && sf.shake ? sf.shake * Math.min(1, p.speed / 20) * 0.06 : 0;
   if (shake) camera.position.y += (Math.random() - 0.5) * shake * 2;
-  S.jolt = Math.max(0, (S.jolt || 0) - dt);
-  if (S.jolt > 0) { camera.position.y += Math.sin(S.jolt * 60) * S.jolt * 0.5; camera.position.x += Math.cos(S.jolt * 47) * S.jolt * 0.2; }
+  if (p === S.player) S.jolt = Math.max(0, (S.jolt || 0) - dt);
+  if (p === S.player && S.jolt > 0) { camera.position.y += Math.sin(S.jolt * 60) * S.jolt * 0.5; camera.position.x += Math.cos(S.jolt * 47) * S.jolt * 0.2; }
   const wantFov = 65 + Math.min(14, Math.max(0, p.speed - 12) * 0.45) + (p.boost > 0 ? 8 : 0);
   if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); }
   camera.lookAt(camLook);
-  sun.position.set(p.x + S.sunDir.x * 160, Math.max(20, S.sunDir.y * 160), p.z + S.sunDir.z * 160); sun.target.position.set(p.x, 0, p.z);
-  headLight.position.set(p.x + Math.sin(p.h) * 8, 3, p.z - Math.cos(p.h) * 8);
-  ground.position.set(p.x, 0, p.z);
 }
 
 // ---- fine gara ----
@@ -668,13 +743,16 @@ function checkFinish() {
     if (r.finished) continue;
     if (Math.hypot(r.x - S.finish.x, r.z - S.finish.z) < 16) {
       r.finished = true; r.finishTime = S.time;
-      if (r === S.player) {
+      if (r === S.player || (S.humans > 1 && S.racers.indexOf(r) < S.humans)) {
         const pos = standings().indexOf(r) + 1;
-        toast(pos === 1 ? 'PRIMO! 🏆' : `Arrivato ${pos}°`, 4);
-        S.endTimer = 0.01;
+        toast(S.humans > 1 ? `${r.name} arriva ${pos}°${pos === 1 ? ' 🏆' : ''}` : pos === 1 ? 'PRIMO! 🏆' : `Arrivato ${pos}°`, 4);
+        S.firstHumanT ??= S.time;
+        // da soli i risultati arrivano subito; in più giocatori quando sono arrivati tutti (al massimo 45 s dopo il primo)
+        if (S.racers.slice(0, S.humans).every((q) => q.finished)) S.endTimer = S.endTimer || 0.01;
       }
     }
   }
+  if (S.humans > 1 && S.firstHumanT !== undefined && S.time - S.firstHumanT > 45 && !S.endTimer) S.endTimer = 0.01;
   if (S.endTimer > 0) {
     S.endTimer += 1 / 60;
     // i risultati arrivano subito (2,5 s): chi non è ancora arrivato ha un tempo stimato
@@ -694,8 +772,8 @@ function showResults() {
   S.phase = 'finished';
   const st = standings();
   const pos = st.indexOf(S.player) + 1;
-  $('res-title').textContent = pos === 1 ? 'Hai vinto! 🏆' : `Sei arrivato ${pos}°`;
-  $('res-table').innerHTML = st.map((r, i) => `<tr class="${r === S.player ? 'me' : ''}"><td>${i + 1}°</td><td>${r.name}</td><td>${r.chain.map((m, k) => (k <= r.chainIdx ? ICON[m] : '')).join('')}</td><td>${r.finished ? fmt(r.finishTime) : `~${fmt(estimateTime(r))} <small>(${Math.round(Math.hypot(r.x - S.finish.x, r.z - S.finish.z))} m)</small>`}</td></tr>`).join('');
+  $('res-title').textContent = S.humans > 1 ? `Vince ${st[0].name}! 🏆` : pos === 1 ? 'Hai vinto! 🏆' : `Sei arrivato ${pos}°`;
+  $('res-table').innerHTML = st.map((r, i) => `<tr class="${S.racers.indexOf(r) < S.humans ? 'me' : ''}"><td>${i + 1}°</td><td>${r.name}</td><td>${r.chain.map((m, k) => (k <= r.chainIdx ? ICON[m] : '')).join('')}</td><td>${r.finished ? fmt(r.finishTime) : `~${fmt(estimateTime(r))} <small>(${Math.round(Math.hypot(r.x - S.finish.x, r.z - S.finish.z))} m)</small>`}</td></tr>`).join('');
   let note = '';
   if (S.player.finished) {
     if (progress.setBest(S.race.id, S.player.finishTime)) note += `Nuovo record: ${fmt(S.player.finishTime)}. `;
@@ -754,7 +832,8 @@ async function startFree() {
   const r = new Racer({ id: 0, name: RACER_NAMES[0], color: RACER_COLORS[0], isBot: false, startMode: S.startMode, scene, world, graph, profile: (m) => career.profile(m) });
   S.run = { stuns: 0, pads: 0, knocks: 0, km: 0, drifts: 0, potholes: 0 };
   r.place(near.x, near.z, h); world.collide(r, r.mode); r.syncMesh(0);
-  S.racers = [r]; S.player = r;
+  S.racers = [r]; S.player = r; S.humans = 1;
+  setupViews([r]);
   parking.start(near.x, near.z, (Math.random() * 1e9) | 0);
   traffic.seed = (Math.random() * 1e9) | 0; traffic.fill(near.x, near.z);
   for (let i = 0; i < 3; i++) trams.spawn(near.x, near.z, 120, 500);
@@ -799,7 +878,24 @@ function frame(now) {
   tick(dt, now);
   if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null, checkpoints: S.phase !== 'menu' ? checkpoints.list : null });
   else if (S.phase === 'menu' && cityMap && !$('menu').classList.contains('hidden')) cityMap.render($('citymap'), { dt, selected: S.race.id, custom: S.custom });
-  renderer.render(scene, camera);
+  renderViews();
+}
+// piccolo pannello per ogni riquadro dello schermo diviso: nome, freccia e distanza, posizione, velocità, mezzi
+function updateViewHuds(dt) {
+  const st = standings();
+  for (const v of S.views) {
+    const p = v.p, el = v.hud; if (!el) continue;
+    const dx = S.finish.x - p.x, dz = S.finish.z - p.z, d = Math.hypot(dx, dz);
+    v.cam.getWorldDirection(camF);
+    const want = Math.atan2(dx, -dz) - Math.atan2(camF.x, -camF.z);
+    if (v.arrow === null) v.arrow = want;
+    v.arrow += Math.atan2(Math.sin(want - v.arrow), Math.cos(want - v.arrow)) * Math.min(1, dt * 6);
+    const ar = el.querySelector('.varrow'); ar.style.transform = `rotate(${v.arrow}rad)`; ar.style.color = d < 300 ? '#ffd166' : '#38e07b';
+    el.querySelector('.vdist').textContent = p.finished ? 'ARRIVATO' : d >= 1000 ? `${(d / 1000).toFixed(2)} km` : `${Math.round(d)} m`;
+    el.querySelector('.vpos').textContent = `${st.indexOf(p) + 1}/${st.length}`;
+    el.querySelector('.vspeed').textContent = `${Math.round(p.speed * 3.6)} km/h`;
+    el.querySelector('.vchain').textContent = p.chain.slice(p.chainIdx).map((m) => ICON[m]).join('');
+  }
 }
 function tick(dt, now) {
   if (S.phase === 'countdown' || S.phase === 'race' || (S.phase === 'finished')) {
@@ -811,11 +907,11 @@ function tick(dt, now) {
       if (S.countdown <= 0) { S.phase = 'race'; $('countdown').textContent = ''; }
     }
     const racing = S.phase === 'race' || S.phase === 'finished';
-    if (S.phase === 'race') { S.time += dt; readPlayerInput(p); }
+    if (S.phase === 'race') { S.time += dt; for (let i = 0; i < S.humans; i++) readHumanInput(S.racers[i], i); }
     Racer.viewer = p;
     if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').textContent = p.mode === 'foot' ? '✹' : 'DRIFT'; $('t-fire').style.fontSize = p.mode === 'foot' ? '28px' : ''; $('t-abandon').style.visibility = p.mode === 'foot' ? 'hidden' : ''; }
     else if (S.phase === 'countdown') { p.ctrl.throttle = p.ctrl.brake = p.ctrl.steer = 0; }
-    if (S.phase === 'finished' && !p.finished) p.ctrl.throttle = 0;
+    if (S.phase === 'finished') for (let i = 0; i < S.humans; i++) if (!S.racers[i].finished) S.racers[i].ctrl.throttle = 0;
     const all = bodies();
     const sub = 2, h = dt / sub;
     for (let s = 0; s < sub; s++) {
@@ -891,10 +987,11 @@ function tick(dt, now) {
     }
     S.revealT -= dt;
     if (S.revealT <= 0 && cityMap) { S.revealT = 0.5; cityMap.reveal(p.x, p.z, 150); }
-    world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4);
+    world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4, S.racers.slice(1, S.humans));
     if (S.phase === 'race') applyClock(dt);
     updateCamera(dt);
     updateHud(dt);
+    if (S.views.length > 1) updateViewHuds(dt);
   } else if (S.phase === 'menu') {
     const t = now / 1000 * 0.05;
     camera.position.set(Math.cos(t) * 320 + 120, 140, Math.sin(t) * 320);
@@ -907,5 +1004,5 @@ requestAnimationFrame(frame);
 window.__game = {
   S, world, graph, traffic, trams, parking, checkpoints, landmarks, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
-  step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderer.render(scene, camera); },
+  step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderViews(); },
 };

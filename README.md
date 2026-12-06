@@ -79,6 +79,18 @@ npm run preview
 | C | cambia camera (dietro, alta, dall'alto) |
 | Esc | pausa |
 
+### Schermo diviso (da 2 a 4 giocatori)
+
+Nel menu scegli **Giocatori** 2, 3 o 4: lo schermo si divide (2 = sopra e sotto, 3-4 = quattro riquadri) e ogni riquadro ha il suo pannellino con nome, freccia, distanza, posizione, velocità e mezzi rimasti. Con 3-4 giocatori le ombre si spengono per restare fluidi.
+
+| Giocatore | Comandi |
+|---|---|
+| G1 | W A S D, Spazio drift/spara, Shift sinistro scatto, G scendi, R rimettiti in strada; oppure il controller 1 |
+| G2 | frecce, Ctrl destro (o 0 del tastierino) drift/spara, Shift destro scatto, . (punto) scendi, , (virgola) rimettiti in strada; oppure il controller 2 |
+| G3, G4 | controller 3 e 4 (stessi tasti del controller: B scendi, LB rimettiti in strada) |
+
+I risultati arrivano quando tutti i giocatori sono arrivati (al massimo 45 secondi dopo il primo). Monete ed esperienza vanno al giocatore 1.
+
 ### Controller
 
 Funziona con i controller Xbox, PlayStation e quelli generici che il browser riconosce (collegati via USB o Bluetooth). Premi un pulsante qualsiasi per attivarlo.
@@ -108,7 +120,7 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - Auto: 100 punti vita. Moto: 45 e più fragile. Onewheel: 28, lenta ma va sui marciapiedi a piena velocità. A piedi non muori: se ti investono o ti colpiscono resti stordito per qualche secondo (poi 1,5 s di immunità).
 - Le hitbox seguono la sagoma del mezzo (una fila di cerchi lungo la carrozzeria).
 - Fondo: il pavé riduce aderenza e sterzo e fa vibrare la camera; moto e onewheel scivolano sui binari del tram. Più danni prendi, meno sterza il mezzo e più tira da un lato (l'HUD mostra «guida %»).
-- **Gara libera**: nel menu scegli partenza e arrivo dalla lista dei monumenti, oppure premi «📍 Tocca la mappa» e tocca due punti sulla mappa (almeno 300 m di distanza). La gara compare in cima alla lista e paga un po'meno di quelle della carriera.
+- **Gara libera**: nel menu scegli partenza e arrivo dalla lista dei monumenti, oppure premi «📍 Tocca la mappa» e tocca due punti sulla mappa (almeno 300 m di distanza). La gara compare in cima alla lista e paga un po' meno di quelle della carriera.
 - **Orario**: nel menu scegli l'ora di partenza (Adesso, 8:00, 13:00, 18:30, 23:00); il tempo scorre (un'ora di gioco ogni 2 minuti) con alba, tramonto e notte, e l'orologio è sotto il tempo di gara. Il traffico cresce nelle ore di punta (7-9:30 e 17-19:30) e cala di notte. I cancelli di parchi e giardini sono aperti dalle 7 alle 21 e ci passi anche con un mezzo; di notte sono chiusi (a piedi si scavalcano).
 - All'arrivo i risultati compaiono dopo 2 secondi e mezzo: per chi non è ancora arrivato c'è un tempo stimato.
 - Gare a sblocco: si parte da Arco della Pace → Duomo; arrivando tra i primi 3 si sblocca la gara successiva e la nebbia si dirada. Record e zone scoperte restano salvati nel browser.

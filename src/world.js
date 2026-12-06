@@ -65,20 +65,22 @@ export class World {
 
   // ---- streaming ----
   // (ax, az): punto davanti al giocatore (dove sta andando): i chunk lì vicino si caricano per primi
-  update(fx, fz, loadR, keepR, ax = fx, az = fz) {
+  // extra: altri punti da tenere caricati (gli altri giocatori nello schermo diviso)
+  update(fx, fz, loadR, keepR, ax = fx, az = fz, extra = []) {
     const cx = Math.floor(fx / CHUNK), cz = Math.floor(fz / CHUNK);
-    const prio = (kx, kz) => Math.hypot((kx + 0.5) * CHUNK - ax, (kz + 0.5) * CHUNK - az);
-    const want = [];
-    for (let i = -loadR; i <= loadR; i++) for (let j = -loadR; j <= loadR; j++) {
-      const k = chunkKey(cx + i, cz + j);
-      if (!this.available.has(k) || this.chunks.has(k) || this.pending.has(k)) continue;
-      want.push([prio(cx + i, cz + j), k]);
+    const centers = [[cx, cz], ...extra.map((e) => [Math.floor(e.x / CHUNK), Math.floor(e.z / CHUNK)])];
+    const focus = [[ax, az], ...extra.map((e) => [e.x, e.z])];
+    const prio = (kx, kz) => Math.min(...focus.map(([x, z]) => Math.hypot((kx + 0.5) * CHUNK - x, (kz + 0.5) * CHUNK - z)));
+    const far = (kx, kz) => centers.every(([qx, qz]) => Math.abs(kx - qx) > keepR || Math.abs(kz - qz) > keepR);
+    const want = [], seen = new Set();
+    for (const [qx, qz] of centers) for (let i = -loadR; i <= loadR; i++) for (let j = -loadR; j <= loadR; j++) {
+      const k = chunkKey(qx + i, qz + j);
+      if (seen.has(k) || !this.available.has(k) || this.chunks.has(k) || this.pending.has(k)) continue;
+      seen.add(k); want.push([prio(qx + i, qz + j), k]);
     }
     want.sort((a, b) => a[0] - b[0]);
     for (const [, k] of want) { if (this.pending.size >= 6) break; this.fetchChunk(k); }
-    for (const [k, ch] of this.chunks) {
-      if (Math.abs(ch.cx - cx) > keepR || Math.abs(ch.cz - cz) > keepR) this.unload(k);
-    }
+    for (const [k, ch] of this.chunks) if (far(ch.cx, ch.cz)) this.unload(k);
     // costruzione a passi con un tetto di tempo per fotogramma (niente scatti mentre si guida)
     const t0 = performance.now();
     while (performance.now() - t0 < this.budget) {
@@ -87,7 +89,7 @@ export class World {
         if (!this.buildQueue.length) break;
         this.buildQueue.sort((a, b) => prio(a.cx, a.cz) - prio(b.cx, b.cz));
         const item = this.buildQueue.shift();
-        if (this.chunks.has(item.key) || Math.abs(item.cx - cx) > keepR || Math.abs(item.cz - cz) > keepR) continue;
+        if (this.chunks.has(item.key) || far(item.cx, item.cz)) continue;
         this.active = this.buildSteps(item.key, item.data);
       }
       if (this.active.next().done) this.active = null;
