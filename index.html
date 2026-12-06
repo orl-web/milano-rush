@@ -48,14 +48,12 @@
   <div id="menu" class="screen">
     <div class="panel">
       <div class="menu-top"><h1>MILANO <span>RUSH</span></h1><div id="profile" class="profile"></div></div>
-      <div class="row"><button id="open-garage">🔧 Garage</button><button id="open-ach">🏆 Traguardi</button></div>
-      <p class="sub">Corse vere nelle strade di Milano. Niente checkpoint: c'è solo una freccia e la distanza dal traguardo. La strada la scegli tu, il traffico fa il resto.</p>
-      <h3>Mappa di Milano <small class="hint">clicca un segnaposto · le zone nella nebbia non sono ancora scoperte</small></h3>
-      <canvas id="citymap"></canvas>
+      <div class="row top-actions"><button id="open-city" class="city-btn">🌍 <b id="city-name">Milano</b><small>cambia città</small></button><button id="open-garage">🔧 Garage</button><button id="open-ach">🏆 Traguardi</button></div>
+      <canvas id="citymap" title="Tocca un segnaposto per scegliere la gara"></canvas>
       <h3>Gara</h3>
       <div id="races" class="grid"></div>
-      <h3>Gara libera <small id="cr-hint" class="hint">scegli partenza e arrivo dalla lista, oppure tocca due punti sulla mappa</small></h3>
-      <div class="row custom-race"><label>Partenza <select id="cr-start"></select></label><label>Arrivo <select id="cr-end"></select></label><button id="cr-pick">📍 Tocca la mappa</button><button id="cr-make">✔ Crea la gara</button></div>
+      <details class="fold" id="fold-custom"><summary>✏️ Gara libera <small id="cr-hint" class="hint">partenza e arrivo a scelta</small></summary>
+      <div class="row custom-race"><label>Partenza <select id="cr-start"></select></label><label>Arrivo <select id="cr-end"></select></label><button id="cr-pick">📍 Tocca la mappa</button><button id="cr-make">✔ Crea la gara</button></div></details>
       <h3>Parti con</h3>
       <div id="vehicles" class="row">
         <button data-v="car" class="sel">🚗 Auto <em></em><small>auto → moto → leggero → piedi</small></button>
@@ -63,31 +61,32 @@
         <button data-v="onewheel">🛹 Leggero <em></em><small>marciapiedi e scorciatoie</small></button>
         <button data-v="foot">🏃 A piedi<small>scorciatoie + pistola</small></button>
       </div>
-      <h3>Opzioni</h3>
+      <details class="fold" id="fold-opts"><summary>⚙️ Opzioni <small class="hint" id="opts-sum"></small></summary>
       <div class="row opts">
         <label>Giocatori <select id="opt-players"><option value="1" selected>1</option><option value="2">2 (schermo diviso)</option><option value="3">3</option><option value="4">4</option></select></label>
         <label>Avversari <select id="opt-bots"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
         <label>Traffico <select id="opt-traffic"><option value="0.4">Leggero</option><option value="1" selected>Normale</option><option value="1.6">Caos</option></select></label>
         <label>Ora <select id="opt-hour"><option value="now" selected>Adesso</option><option value="8">8:00 punta</option><option value="13">13:00</option><option value="18.5">18:30 tramonto</option><option value="23">23:00 notte</option></select></label>
+        <label>Grafica <select id="opt-quality"><option value="auto" selected>Automatica</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Bassa</option></select></label>
         <label>Ombre <select id="opt-shadows"><option value="1" selected>Sì</option><option value="0">No</option></select></label>
       </div>
-      <div id="players-ctrl" class="row players-ctrl hidden"></div>
-      <div class="row two"><button id="start" class="big" disabled>Caricamento mappa…</button><button id="explore" class="big alt">🗺️ Esplora la città</button></div>
-      <h3>App e salvataggi</h3>
+      <div id="players-ctrl" class="row players-ctrl hidden"></div></details>
+      <div class="row two go-bar"><button id="start" class="big" disabled>Caricamento mappa…</button><button id="explore" class="big alt">🗺️ Esplora la città</button></div>
+      <details class="fold"><summary>📲 App e salvataggi</summary>
       <div class="row">
         <button id="app-install" class="hidden">📲 Installa il gioco<small>come un'app, a schermo intero</small></button>
         <button id="app-offline">📥 Scarica Milano per l'offline<small>circa 50 MB, una volta sola</small></button>
         <button id="save-export">💾 Esporta salvataggio<small>scarica un file con i tuoi progressi</small></button>
         <button id="save-import">📂 Importa salvataggio<small>da un altro dispositivo</small></button>
       </div>
-      <p id="app-note" class="hint">I progressi si salvano da soli su questo dispositivo. Per continuare su un altro, esporta il salvataggio e importalo là.</p>
+      <p id="app-note" class="hint">I progressi si salvano da soli su questo dispositivo. Per continuare su un altro, esporta il salvataggio e importalo là.</p></details>
       <p class="credits">Dati mappa © contributori di OpenStreetMap (ODbL)</p>
     </div>
   </div>
 
   <div id="loading" class="screen hidden"><div class="panel small"><h2>Carico il quartiere…</h2><div class="bar"><div id="load-bar"></div></div></div></div>
 
-  <div id="mapscreen" class="screen hidden"><div class="panel map-panel"><div class="map-head"><h2>Milano</h2><button id="map-close">Chiudi (M)</button></div><canvas id="bigmap"></canvas></div></div>
+  <div id="mapscreen" class="screen hidden"><div class="panel map-panel"><div class="map-head"><h2>Milano</h2><label class="nav-pick">📍 Vai a <select id="nav-dest"></select></label><button id="map-close">Chiudi (M)</button></div><p id="nav-info" class="hint"></p><canvas id="bigmap"></canvas></div></div>
 
   <div id="garage" class="screen hidden"><div class="panel wide" id="garage-panel"></div></div>
   <div id="achscreen" class="screen hidden"><div class="panel wide" id="ach-panel"></div></div>

@@ -5,6 +5,9 @@ const CELL = 60;
 export class RoadGraph {
   async load(url) {
     const buf = await (await fetch(url)).arrayBuffer();
+    return this.fromBuffer(buf);
+  }
+  fromBuffer(buf) {
     const head = new Int32Array(buf, 0, 4);
     if (head[0] !== 0x4d494c31) throw new Error('graph.bin non valido');
     const [, nN, nE, nG] = head;
@@ -29,33 +32,93 @@ export class RoadGraph {
     // rete principale: per ogni modalità tiene solo il pezzo di rete più grande e tutto collegato
     // (scarta vialetti privati, cortili e pezzi isolati che renderebbero impossibile arrivare)
     this.main = new Uint8Array(nE);
+    const parent = new Int32Array(nN), size = new Float64Array(nN), seen = new Uint8Array(nN);
     for (const [bit, flag] of [[1, F_CAR], [2, F_FOOT]]) {
-      const parent = new Int32Array(nN); for (let i = 0; i < nN; i++) parent[i] = i;
+      for (let i = 0; i < nN; i++) parent[i] = i;
+      size.fill(0); seen.fill(0);
       const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
       for (let e = 0; e < nE; e++) if (this.edges[e * 5 + 2] & flag) { const ra = find(this.edges[e * 5]), rb = find(this.edges[e * 5 + 1]); if (ra !== rb) parent[ra] = rb; }
-      const size = new Map();
-      for (let e = 0; e < nE; e++) if (this.edges[e * 5 + 2] & flag) { const r = find(this.edges[e * 5]); size.set(r, (size.get(r) || 0) + this.len[e]); }
-      let best = -1, bestL = -1; for (const [r, L] of size) if (L > bestL) { bestL = L; best = r; }
+      for (let e = 0; e < nE; e++) if (this.edges[e * 5 + 2] & flag) size[find(this.edges[e * 5])] += this.len[e];
+      // a parità di lunghezza vince il pezzo incontrato per primo (come prima)
+      let best = -1, bestL = -1;
+      for (let e = 0; e < nE; e++) if (this.edges[e * 5 + 2] & flag) { const r = find(this.edges[e * 5]); if (!seen[r]) { seen[r] = 1; if (size[r] > bestL) { bestL = size[r]; best = r; } } }
       for (let e = 0; e < nE; e++) if ((this.edges[e * 5 + 2] & flag) && find(this.edges[e * 5]) === best) this.main[e] |= bit;
     }
-    // griglia spaziale dei segmenti per trovare la strada più vicina
-    this.grid = new Map();
-    for (let e = 0; e < nE; e++) {
-      const off = this.edges[e * 5 + 3], n = this.edges[e * 5 + 4];
-      for (let k = 0; k < n - 1; k++) {
-        const x0 = this.geom[(off + k) * 2], z0 = this.geom[(off + k) * 2 + 1];
-        const x1 = this.geom[(off + k + 1) * 2], z1 = this.geom[(off + k + 1) * 2 + 1];
-        const cx0 = Math.floor(Math.min(x0, x1) / CELL), cx1 = Math.floor(Math.max(x0, x1) / CELL);
-        const cz0 = Math.floor(Math.min(z0, z1) / CELL), cz1 = Math.floor(Math.max(z0, z1) / CELL);
-        for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) {
-          const key = cx * 100000 + cz; let l = this.grid.get(key);
-          if (!l) { l = []; this.grid.set(key, l); }
-          l.push(e, k);
-        }
-      }
-    }
+    this.buildGrid();
     return this;
   }
+
+  // Griglia spaziale dei segmenti (celle da 60 m) per trovare la strada più vicina.
+  // È compatta: niente oggetti per cella, solo array di numeri.
+  //  - cellKey: numero della cella (colonna * gridH + riga), solo le celle non vuote, in ordine
+  //  - rowStart: per ogni colonna, dove cominciano le sue celle in cellKey
+  //  - cellStart: per ogni cella, dove cominciano i suoi segmenti in cellItems
+  //  - cellItems: coppie (arco, pezzo k) una dopo l'altra
+  buildGrid() {
+    const nE = this.nE, edges = this.edges, geom = this.geom;
+    // 1) riquadro occupato dalle strade (in celle)
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (let e = 0; e < nE; e++) {
+      const off = edges[e * 5 + 3], n = edges[e * 5 + 4];
+      for (let k = 0; k < n; k++) {
+        const x = geom[(off + k) * 2], z = geom[(off + k) * 2 + 1];
+        if (x < minX) minX = x; if (x > maxX) maxX = x; if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+    }
+    if (!(minX <= maxX)) { minX = maxX = minZ = maxZ = 0; }
+    const gx0 = Math.floor(minX / CELL), gz0 = Math.floor(minZ / CELL);
+    const W = Math.floor(maxX / CELL) - gx0 + 1, H = Math.floor(maxZ / CELL) - gz0 + 1;
+    this.gridX0 = gx0; this.gridZ0 = gz0; this.gridW = W; this.gridH = H;
+    // 2) conta quanti segmenti cadono in ogni cella (array temporaneo, poi si butta)
+    const count = new Int32Array(W * H);
+    const each = (fn) => {
+      for (let e = 0; e < nE; e++) {
+        const off = edges[e * 5 + 3], n = edges[e * 5 + 4];
+        for (let k = 0; k < n - 1; k++) {
+          const x0 = geom[(off + k) * 2], z0 = geom[(off + k) * 2 + 1];
+          const x1 = geom[(off + k + 1) * 2], z1 = geom[(off + k + 1) * 2 + 1];
+          const cx0 = Math.floor(Math.min(x0, x1) / CELL) - gx0, cx1 = Math.floor(Math.max(x0, x1) / CELL) - gx0;
+          const cz0 = Math.floor(Math.min(z0, z1) / CELL) - gz0, cz1 = Math.floor(Math.max(z0, z1) / CELL) - gz0;
+          for (let cx = cx0; cx <= cx1; cx++) for (let cz = cz0; cz <= cz1; cz++) fn(cx * H + cz, e, k);
+        }
+      }
+    };
+    let total = 0, cells = 0;
+    each((c) => { count[c]++; });
+    for (let c = 0; c < W * H; c++) if (count[c]) { cells++; total += count[c]; }
+    // 3) tiene solo le celle non vuote
+    const cellKey = new Int32Array(cells), cellStart = new Int32Array(cells + 1), rowStart = new Int32Array(W + 1);
+    let q = 0, acc = 0;
+    for (let cx = 0; cx < W; cx++) {
+      rowStart[cx] = q;
+      for (let cz = 0; cz < H; cz++) {
+        const c = cx * H + cz, n = count[c];
+        if (!n) continue;
+        cellKey[q] = c; cellStart[q] = acc;
+        count[c] = acc; // da qui in poi "count" è la posizione di scrittura della cella
+        acc += n; q++;
+      }
+    }
+    rowStart[W] = q; cellStart[cells] = acc;
+    // 4) riempie le coppie (arco, k) nello stesso ordine di prima
+    const items = new Int32Array(total * 2);
+    each((c, e, k) => { const p = count[c]++; items[p * 2] = e; items[p * 2 + 1] = k; });
+    this.cellKey = cellKey; this.cellStart = cellStart; this.rowStart = rowStart; this.cellItems = items;
+  }
+  // posizione della cella (i, j) in cellKey, oppure -1 se vuota
+  cellIndex(i, j) {
+    const cx = i - this.gridX0, cz = j - this.gridZ0;
+    if (cx < 0 || cz < 0 || cx >= this.gridW || cz >= this.gridH) return -1;
+    const key = cx * this.gridH + cz, K = this.cellKey;
+    let lo = this.rowStart[cx], hi = this.rowStart[cx + 1] - 1;
+    while (lo <= hi) {
+      const m = (lo + hi) >> 1, v = K[m];
+      if (v === key) return m;
+      if (v < key) lo = m + 1; else hi = m - 1;
+    }
+    return -1;
+  }
+
   flags(e) { return this.edges[e * 5 + 2] & 255; }
   cls(e) { return this.edges[e * 5 + 2] >> 8; }
   // strade chiuse per lavori: niente auto, moto e onewheel (a piedi si passa sul marciapiede)
@@ -64,17 +127,18 @@ export class RoadGraph {
   // Punto più vicino sulla rete per una modalità; restituisce {e, k, t, x, z, d}
   nearest(x, z, mode = 'car', maxR = 400) {
     let best = null;
+    const items = this.cellItems, start = this.cellStart, edges = this.edges, geom = this.geom;
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     for (let r = 0; r <= Math.ceil(maxR / CELL); r++) {
-      const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
       for (let i = cx - r; i <= cx + r; i++) for (let j = cz - r; j <= cz + r; j++) {
         if (r > 0 && i > cx - r && i < cx + r && j > cz - r && j < cz + r) continue;
-        const l = this.grid.get(i * 100000 + j); if (!l) continue;
-        for (let q = 0; q < l.length; q += 2) {
-          const e = l[q], k = l[q + 1];
+        const c = this.cellIndex(i, j); if (c < 0) continue;
+        for (let q = start[c] * 2, qEnd = start[c + 1] * 2; q < qEnd; q += 2) {
+          const e = items[q], k = items[q + 1];
           if (mode && !this.allowed(e, mode)) continue;
-          const off = this.edges[e * 5 + 3];
-          const x0 = this.geom[(off + k) * 2], z0 = this.geom[(off + k) * 2 + 1];
-          const x1 = this.geom[(off + k + 1) * 2], z1 = this.geom[(off + k + 1) * 2 + 1];
+          const off = edges[e * 5 + 3];
+          const x0 = geom[(off + k) * 2], z0 = geom[(off + k) * 2 + 1];
+          const x1 = geom[(off + k + 1) * 2], z1 = geom[(off + k + 1) * 2 + 1];
           const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz || 1;
           const t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L2));
           const px = x0 + dx * t, pz = z0 + dz * t, d = Math.hypot(px - x, pz - z);
@@ -93,9 +157,16 @@ export class RoadGraph {
     const nodes = this.nodes, edges = this.edges, N = this.nN;
     const gx = nodes[edges[g.e * 5] * 2], gz = nodes[edges[g.e * 5] * 2 + 1];
     const goalA = edges[g.e * 5], goalB = edges[g.e * 5 + 1];
-    const gScore = new Float32Array(N).fill(Infinity);
-    const came = new Int32Array(N).fill(-1);
-    const heap = new MinHeap();
+    // memoria di lavoro riusata tra una ricerca e l'altra: un nodo vale solo se il suo
+    // "timbro" è quello della ricerca in corso (così non si azzera tutto ogni volta)
+    if (!this._gScore || this._gScore.length !== N) {
+      this._gScore = new Float32Array(N); this._came = new Int32Array(N); this._stamp = new Uint32Array(N); this._gen = 0;
+      this._heap = new MinHeap();
+    }
+    if (++this._gen >= 0xffffffff) { this._stamp.fill(0); this._gen = 1; }
+    const gScore = this._gScore, came = this._came, stamp = this._stamp, gen = this._gen;
+    const touch = (v) => { if (stamp[v] !== gen) { stamp[v] = gen; gScore[v] = Infinity; came[v] = -1; } };
+    const heap = this._heap; heap.clear();
     const jitter = opts.jitter || 0, seed = opts.seed || 1;
     const cost = (e) => {
       let c = this.len[e];
@@ -109,10 +180,12 @@ export class RoadGraph {
     const sa = edges[s.e * 5], sb = edges[s.e * 5 + 1], sOne = this.flags(s.e) & F_ONEWAY;
     const lenS = this.len[s.e];
     const tAlong = this.alongFraction(s);
+    touch(sa); touch(sb);
     if (!(mode === 'car' && sOne && !opts.ignoreOneway)) { gScore[sa] = lenS * tAlong; came[sa] = -2; heap.push(sa, gScore[sa]); }
     gScore[sb] = Math.min(gScore[sb], lenS * (1 - tAlong)); came[sb] = -2; heap.push(sb, gScore[sb]);
     let found = -1, iter = 0;
-    while (heap.size && iter++ < 400000) {
+    const maxIter = Math.max(400000, N); // con la mappa grande si può esplorare di più
+    while (heap.size && iter++ < maxIter) {
       const u = heap.pop();
       if (u === goalA || u === goalB) { found = u; break; }
       const gu = gScore[u];
@@ -122,6 +195,7 @@ export class RoadGraph {
         if (back && mode === 'car' && !opts.ignoreOneway && (this.flags(e) & F_ONEWAY)) continue;
         const v = back ? edges[e * 5] : edges[e * 5 + 1];
         const ng = gu + cost(e);
+        touch(v);
         if (ng < gScore[v]) {
           gScore[v] = ng; came[v] = de;
           heap.push(v, ng + Math.hypot(nodes[v * 2] - gx, nodes[v * 2 + 1] - gz) * 0.9);
@@ -167,18 +241,26 @@ export class RoadGraph {
   }
 }
 
+// Coda con priorità su array di numeri (si allarga da sola e si riusa tra le ricerche)
 class MinHeap {
-  constructor() { this.k = []; this.p = []; }
-  get size() { return this.k.length; }
+  constructor() { this.k = new Int32Array(1024); this.p = new Float64Array(1024); this.n = 0; }
+  get size() { return this.n; }
+  clear() { this.n = 0; }
   push(k, p) {
-    const K = this.k, P = this.p; let i = K.length; K.push(k); P.push(p);
+    if (this.n === this.k.length) {
+      const k2 = new Int32Array(this.n * 2); k2.set(this.k); this.k = k2;
+      const p2 = new Float64Array(this.n * 2); p2.set(this.p); this.p = p2;
+    }
+    const K = this.k, P = this.p; let i = this.n++;
     while (i > 0) { const j = (i - 1) >> 1; if (P[j] <= p) break; K[i] = K[j]; P[i] = P[j]; i = j; }
     K[i] = k; P[i] = p;
   }
   pop() {
-    const K = this.k, P = this.p, top = K[0], lk = K.pop(), lp = P.pop();
-    if (K.length) {
-      let i = 0; const n = K.length;
+    const K = this.k, P = this.p, top = K[0];
+    const n = --this.n;
+    if (n > 0) {
+      const lk = K[n], lp = P[n];
+      let i = 0;
       while (true) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && P[c + 1] < P[c]) c++; if (P[c] >= lp) break; K[i] = K[c]; P[i] = P[c]; i = c; }
       K[i] = lk; P[i] = lp;
     }

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RACES, RACER_COLORS, RACER_NAMES, VEHICLES, WEAPON, VIEW, SURFACES, project, ORIGIN, KX, KZ } from './config.js';
 import { LANDMARKS } from './landmarks.js';
+import { openGlobe } from './globe.js';
 import { RoadGraph } from './graph.js';
 import { World } from './world.js';
 import { Racer } from './racer.js';
@@ -167,6 +168,29 @@ function buildMenu() {
   $('quit').onclick = () => toMenu();
   $('resume').onclick = () => togglePause(false);
   $('map-close').onclick = () => toggleMap(false);
+  // città: si sceglie sul mappamondo
+  S.city = 'milano';
+  $('open-city').onclick = () => openGlobe(S.city, (c) => { S.city = c.id; $('city-name').textContent = c.name; });
+  // riassunto delle opzioni accanto al titolo della sezione richiusa
+  const optsSum = () => {
+    const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
+    const n = +$('opt-players').value;
+    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}`;
+    if (n > 1) $('fold-opts').open = true;
+  };
+  for (const s of document.querySelectorAll('.opts select')) s.addEventListener('change', optsSum);
+  optsSum();
+  // navigazione in Esplora: destinazione scelta dalla lista o toccando la mappa grande
+  $('nav-dest').innerHTML = '<option value="">— nessuna —</option>' + LANDMARKS.filter((L) => L.id !== 'colonne').map((L) => `<option value="${L.id}">${L.name}</option>`).join('') + '<option value="map" disabled>📍 punto toccato sulla mappa</option>';
+  $('nav-dest').onchange = () => {
+    const L = LANDMARKS.find((q) => q.id === $('nav-dest').value);
+    setNavTarget(L ? { x: L.x, z: L.z, name: L.name } : null);
+  };
+  $('bigmap').addEventListener('click', (e) => {
+    if (!S.free || !cityMap) return;
+    const p = cityMap.toWorld($('bigmap'), e); if (!p) return;
+    setNavTarget({ x: p.x, z: p.z, name: 'punto scelto' }); $('nav-dest').value = 'map';
+  });
   $('citymap').addEventListener('click', (e) => {
     if (S.pickStep && cityMap) { pickPoint(cityMap.toWorld($('citymap'), e)); return; }
     const id = cityMap && cityMap.hit($('citymap'), e); if (id) selectRace(id);
@@ -207,7 +231,7 @@ function clearRace() {
   $('t-go').classList.add('hidden');
 }
 function toMenu() {
-  clearRace(); S.phase = 'menu'; S.free = false;
+  clearRace(); S.phase = 'menu'; S.free = false; document.body.classList.remove('free');
   announce(career.checkAchievements(liveExtra())); toastQueue.length = 0;
   refreshProfile();
   if (progress.dirty) progress.save();
@@ -260,7 +284,7 @@ async function startRace() {
   traffic.density = S.trafficBase * trafficByHour(S.hour);
   Racer.chaos = S.trafficBase >= 1.5; // in Caos i bot guidano in modo più imprevedibile
   // con 3-4 riquadri la scena si disegna 3-4 volte: niente ombre per restare fluidi
-  renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1' && S.humans <= 2;
+  applyQuality(true);
   const race = S.race;
   const [sx, sz] = project(...race.start);
   let [fx, fz] = project(...race.end);
@@ -268,7 +292,7 @@ async function startRace() {
   const fn = graph.nearest(fx, fz, 'car', 400);
   if (fn) { fx = fn.x; fz = fn.z; }
   S.finish = { x: fx, z: fz };
-  S.free = false;
+  S.free = false; document.body.classList.remove('free');
   // cantieri lungo il percorso: chi va in auto deve trovare una deviazione
   roadworks.seed = (Math.random() * 1e9) | 0;
   roadworks.forRace(sx, sz, fx, fz);
@@ -408,7 +432,7 @@ function pollPads(dt) {
   menuNav(gp, (id) => {
     if (id === 'pause') togglePause(false);
     else if (id === 'mapscreen') toggleMap(false);
-    else if (id === 'garage' || id === 'achscreen') { const c = $(id).querySelector('[data-close]'); if (c) c.click(); }
+    else if (id === 'garage' || id === 'achscreen' || id === 'globe-screen') { const c = $(id).querySelector('[data-close]'); if (c) c.click(); }
   });
 }
 
@@ -632,12 +656,22 @@ function standings() {
 }
 const camF = new THREE.Vector3();
 let arrowAng = null;
+// navigatore di Esplora: la freccia porta alla destinazione scelta sulla mappa
+function setNavTarget(t) {
+  S.navTarget = t;
+  if (!t) $('nav-dest').value = '';
+  if (t && S.phase === 'paused' && S.mapOpen) $('nav-info').textContent = `Destinazione: ${t.name}. Chiudi la mappa e segui la freccia.`;
+  else $('nav-info').textContent = S.free ? 'Tocca la mappa o scegli dalla lista per avere le indicazioni con la freccia.' : '';
+}
 function updateHud(dt) {
   const p = S.player;
-  // in gara la bussola punta al traguardo, in Esplora alla partenza di gara più vicina
+  // in gara la bussola punta al traguardo; in Esplora alla destinazione scelta, altrimenti alla partenza di gara più vicina
   let tgt = S.finish;
-  if (S.free) { let bd = Infinity; tgt = null; for (const m of S.markers) { const dd = Math.hypot(m.x - p.x, m.z - p.z); if (dd < bd) { bd = dd; tgt = m; } } }
-  $('dist-label').textContent = S.free ? (tgt ? `gara: ${tgt.race.name}` : 'esplora la città') : 'al traguardo';
+  if (S.free && S.navTarget) {
+    tgt = S.navTarget;
+    if (Math.hypot(tgt.x - p.x, tgt.z - p.z) < 25) { toast(`📍 Sei arrivato: ${tgt.name}`, 3); setNavTarget(null); tgt = null; }
+  } else if (S.free) { let bd = Infinity; tgt = null; for (const m of S.markers) { const dd = Math.hypot(m.x - p.x, m.z - p.z); if (dd < bd) { bd = dd; tgt = m; } } }
+  $('dist-label').textContent = S.free ? (S.navTarget ? `verso: ${S.navTarget.name}` : tgt ? `gara: ${tgt.race.name}` : 'esplora la città') : 'al traguardo';
   if (!tgt) tgt = { x: p.x, z: p.z - 1 };
   const dx = tgt.x - p.x, dz = tgt.z - p.z, d = Math.hypot(dx, dz);
   $('dist').textContent = d >= 1000 ? `${(d / 1000).toFixed(2)} km` : `${Math.round(d)} m`;
@@ -863,11 +897,11 @@ function addMarker(race, fresh) {
 async function startFree() {
   clearRace();
   show('menu', false); show('results', false); show('loading');
-  S.free = true; S.finish = null;
+  S.free = true; S.finish = null; document.body.classList.add('free'); setNavTarget(null);
   S.trafficBase = +$('opt-traffic').value;
   setStartHour();
   traffic.density = S.trafficBase * trafficByHour(S.hour);
-  renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1';
+  applyQuality(true);
   // si parte dall'ultima gara scelta (o dal Duomo)
   const [sx, sz] = project(...S.race.start);
   await world.preload(sx, sz, 2, (q) => { $('load-bar').style.width = `${Math.round(q * 100)}%`; });
@@ -916,12 +950,44 @@ function updateMarkers(dt) {
 
 // ---- ciclo principale ----
 let last = performance.now();
+// ---- qualità della grafica: Alta, Media, Bassa, oppure Automatica (si adatta agli FPS) ----
+const QUALITY = [
+  { name: 'Alta', pr: 2, shadow: 2048, loadR: 2, fog: [260, 900] },
+  { name: 'Media', pr: 1.25, shadow: 1024, loadR: 2, fog: [240, 780] },
+  { name: 'Bassa', pr: 0.85, shadow: 0, loadR: 1, fog: [150, 470] },
+];
+S.qLevel = IS_TOUCH ? 1 : 0;
+function applyQuality(fromMenu) {
+  const v = $('opt-quality').value;
+  if (fromMenu) S.qLevel = v === 'auto' ? (IS_TOUCH ? 1 : 0) : +v;
+  const q = QUALITY[S.qLevel];
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, q.pr));
+  const shadows = $('opt-shadows').value === '1' && q.shadow > 0 && (S.humans || 1) <= 2;
+  renderer.shadowMap.enabled = sun.castShadow = shadows;
+  if (shadows && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  VIEW.loadRadius = q.loadR; VIEW.keepRadius = q.loadR + 1;
+  scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1];
+  camera.far = q.fog[1] + 300; camera.updateProjectionMatrix();
+  for (const v2 of S.views || []) if (v2.cam !== camera) { v2.cam.far = camera.far; v2.cam.updateProjectionMatrix(); }
+}
+// in Automatica: se per 2 secondi si va sotto i 45 FPS si scende di un gradino, se per 12 secondi si sta sopra i 58 si risale
+const fpsWin = { t: 0, n: 0, good: 0 };
+function adaptQuality(dt) {
+  if ($('opt-quality').value !== 'auto' || !(S.phase === 'race' || S.phase === 'countdown')) return;
+  fpsWin.t += dt; fpsWin.n++;
+  if (fpsWin.t < 2) return;
+  const fps = fpsWin.n / fpsWin.t; fpsWin.t = 0; fpsWin.n = 0;
+  if (fps < 45 && S.qLevel < QUALITY.length - 1) { S.qLevel++; fpsWin.good = 0; applyQuality(false); }
+  else if (fps > 58) { fpsWin.good += 2; if (fpsWin.good >= 12 && S.qLevel > 0) { S.qLevel--; fpsWin.good = 0; applyQuality(false); } }
+  else fpsWin.good = 0;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  adaptQuality((now - (frame.prev || now)) / 1000); frame.prev = now;
   pollPads(dt);
   tick(dt, now);
-  if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null, checkpoints: S.phase !== 'menu' ? checkpoints.list : null });
+  if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null, checkpoints: S.phase !== 'menu' ? checkpoints.list : null, custom: S.free && S.navTarget ? { end: S.navTarget } : null });
   else if (S.phase === 'menu' && cityMap && !$('menu').classList.contains('hidden')) cityMap.render($('citymap'), { dt, selected: S.race.id, custom: S.custom });
   renderViews();
 }
@@ -1054,7 +1120,7 @@ requestAnimationFrame(frame);
 
 // accesso per il debug dalla console: __game.step(n) avanza n fotogrammi da 1/60 s anche a schermo nascosto
 window.__game = {
-  S, world, graph, traffic, trams, parking, checkpoints, landmarks, signals, pads, progress, career, camera, keys, roadFx, gp,
+  S, world, graph, traffic, trams, parking, checkpoints, landmarks, renderer, scene, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
   step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderViews(); },
 };

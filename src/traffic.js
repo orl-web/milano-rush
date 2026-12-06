@@ -2,7 +2,7 @@
 // con le 4 frecce, rider delivery in bici che vanno anche contromano e attraversano a caso.
 import { TRAFFIC, hitCircles } from './config.js';
 import { F_ONEWAY } from './graph.js';
-import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards, makePoliceCar } from './assets.js';
+import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards, makePoliceCar, bake, disposeModel } from './assets.js';
 
 const LANE_WIDTH = { 1: 14, 2: 12, 3: 12, 4: 10, 5: 9, 6: 7, 7: 7, 8: 6, 9: 5 };
 const CRUISE = { 1: 22, 2: 18, 3: 14, 4: 13, 5: 12, 6: 10, 7: 9, 8: 6, 9: 6 };
@@ -19,7 +19,7 @@ export class Traffic {
   }
   get all() { return [...this.cars, ...this.parked, ...this.riders, ...this.peds]; }
   clear() {
-    for (const c of this.all) { this.scene.remove(c.mesh); forgetHazards(c.mesh); }
+    for (const c of this.all) { this.scene.remove(c.mesh); forgetHazards(c.mesh); disposeModel(c.mesh); }
     this.cars = []; this.parked = []; this.riders = []; this.peds = [];
   }
   rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
@@ -88,10 +88,10 @@ export class Traffic {
     if (police) car.cruise = Math.min(36, (CRUISE[cls] || 9) * 2.6);
     if (car.persona === 'taxi') car.cruise *= 1.15;
     const smp = this.sample(e, dir, car.s, lane);
-    if (!this.offJunction(e, car.s, 8) || !this.free(smp.x, smp.z, 12, 1.0)) { forgetHazards(v.mesh); return null; }
+    if (!this.offJunction(e, car.s, 8) || !this.free(smp.x, smp.z, 12, 1.0)) { forgetHazards(v.mesh); disposeModel(v.mesh); return null; }
     car.x = smp.x; car.z = smp.z; car.h = Math.atan2(smp.dx, -smp.dz);
     car.speed = car.cruise * 0.7;
-    this.scene.add(car.mesh);
+    bake(car.mesh); this.scene.add(car.mesh);
     this.cars.push(car);
     return car;
   }
@@ -108,11 +108,11 @@ export class Traffic {
     const s = 10 + this.rnd() * (L - 20);
     const lane = -(w / 2 - v.width / 2 - 0.4); // accostato a destra, dentro la corsia
     const smp = this.sample(e, dir, s, lane);
-    if (!this.free(smp.x, smp.z, 14, 1.0)) { forgetHazards(v.mesh); return null; }
+    if (!this.free(smp.x, smp.z, 14, 1.0)) { forgetHazards(v.mesh); disposeModel(v.mesh); return null; }
     const hc = hitCircles(v.length, v.width);
     const p = { parked: true, e, dir, s, x: smp.x, z: smp.z, h: Math.atan2(smp.dx, -smp.dz), vx: 0, vz: 0, speed: 0, mesh: v.mesh, radius: v.length / 2, hitR: hc.r, hitOffs: hc.offs, length: v.length, mass: 1900, state: 'parked', timer: 0, kinematic: true };
     p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h;
-    this.scene.add(p.mesh);
+    bake(p.mesh); this.scene.add(p.mesh);
     this.parked.push(p);
     return p;
   }
@@ -130,7 +130,7 @@ export class Traffic {
     const hc = hitCircles(1.7, 0.6);
     const r = { rider: true, e, dir, s: 0, lane, speed: 6 + this.rnd() * 3, cruise: 6 + this.rnd() * 3, mesh: makeRider((this.rnd() * 1e6) | 0), radius: 0.85, hitR: hc.r, hitOffs: hc.offs, length: 1.7, mass: 110, state: 'drive', x: smp.x, z: smp.z, vx: 0, vz: 0, h: Math.atan2(smp.dx, -smp.dz), timer: 0, crossIn: 4 + this.rnd() * 14, kinematic: true };
     r.s = this.nearestS(e, dir, smp.x, smp.z);
-    this.scene.add(r.mesh);
+    bake(r.mesh); this.scene.add(r.mesh);
     this.riders.push(r);
     return r;
   }
@@ -159,7 +159,7 @@ export class Traffic {
     const o = { ped: true, run, e, dir, s: 0, lane, speed: run ? 3.4 + this.rnd() * 0.9 : 1.2 + this.rnd() * 0.5, mesh: makePedestrian(seed), radius: 0.35, hitR: 0.32, hitOffs: [0], length: 0.6, mass: 75, state: 'drive', x: smp.x, z: smp.z, vx: 0, vz: 0, h: Math.atan2(smp.dx, -smp.dz), timer: 0, crossIn: 8 + this.rnd() * 30, kinematic: true, anim: 0 };
     o.cruise = o.speed;
     o.s = this.nearestS(e, dir, smp.x, smp.z);
-    this.scene.add(o.mesh);
+    bake(o.mesh); this.scene.add(o.mesh);
     this.peds.push(o);
     return o;
   }
@@ -242,7 +242,7 @@ export class Traffic {
         const o = list[i];
         const dist = Math.hypot(o.x - px, o.z - pz);
         if (dist > TRAFFIC.despawn || (o.state === 'dead' && o.timer > 5)) {
-          this.scene.remove(o.mesh); forgetHazards(o.mesh); list.splice(i, 1); continue;
+          this.scene.remove(o.mesh); forgetHazards(o.mesh); disposeModel(o.mesh); list.splice(i, 1); continue;
         }
         if (o.state === 'parked') { o.timer += dt; continue; }
         if (o.state === 'drive') o.ped ? this.walk(o, dt, others) : o.rider ? this.ride(o, dt, others) : this.drive(o, dt, others);

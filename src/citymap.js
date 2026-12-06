@@ -5,6 +5,13 @@ import { LANDMARKS } from './landmarks.js';
 
 const KEY = 'milanorush-progress-v1';
 const FOG_N = 192;
+// Riquadro del Comune di Milano (coordinate di gioco, metri) su cui è ancorata la griglia della nebbia.
+// Sono i confini della vecchia mappa di sola Milano: restano fissi anche ora che la mappa comprende
+// l'hinterland, così le zone già scoperte salvate dai giocatori restano al loro posto e la
+// percentuale «città scoperta» misura solo Milano. Fuori da questo riquadro non c'è nebbia.
+const MILANO = { minx: -12153.900390625, minz: -8755.900390625, maxx: 7415.89990234375, maxz: 9346.2998046875 };
+// lato massimo dell'immagine delle strade principali dell'hinterland (memoria contenuta sui telefoni)
+const OUTER_MAX = 2048;
 
 export class Progress {
   constructor() {
@@ -31,9 +38,13 @@ export class CityMap {
     let minx = Infinity, minz = Infinity, maxx = -Infinity, maxz = -Infinity;
     const n = graph.nodes;
     for (let i = 0; i < n.length; i += 2) { minx = Math.min(minx, n[i]); maxx = Math.max(maxx, n[i]); minz = Math.min(minz, n[i + 1]); maxz = Math.max(maxz, n[i + 1]); }
-    this.b = { minx, minz, maxx, maxz };
-    this.cell = Math.max(maxx - minx, maxz - minz) / FOG_N;
-    this.roads = this.drawRoads();
+    this.b = { minx, minz, maxx, maxz };       // tutta la mappa (Milano + hinterland)
+    this.fb = MILANO;                           // riquadro della nebbia e del dettaglio completo
+    this.cell = Math.max(MILANO.maxx - MILANO.minx, MILANO.maxz - MILANO.minz) / FOG_N;
+    // Milano con tutte le strade; l'hinterland (se c'è) solo con le strade principali
+    this.roads = this.drawRoads(this.fb, 2048, false);
+    const out = minx < MILANO.minx - 100 || minz < MILANO.minz - 100 || maxx > MILANO.maxx + 100 || maxz > MILANO.maxz + 100;
+    this.outer = out ? this.drawRoads(this.b, OUTER_MAX, true) : null;
     this.noise = this.makeNoise();
     this.mask = document.createElement('canvas'); this.mask.width = this.mask.height = FOG_N;
     this.fogLayer = document.createElement('canvas');
@@ -46,32 +57,46 @@ export class CityMap {
   // scopre la zona attorno a un punto
   reveal(x, z, r) {
     const f = this.progress.fog, c = this.cell;
-    const i0 = Math.floor((x - r - this.b.minx) / c), i1 = Math.floor((x + r - this.b.minx) / c);
-    const j0 = Math.floor((z - r - this.b.minz) / c), j1 = Math.floor((z + r - this.b.minz) / c);
+    const b = this.fb;
+    const i0 = Math.floor((x - r - b.minx) / c), i1 = Math.floor((x + r - b.minx) / c);
+    const j0 = Math.floor((z - r - b.minz) / c), j1 = Math.floor((z + r - b.minz) / c);
     for (let i = Math.max(0, i0); i <= Math.min(FOG_N - 1, i1); i++) for (let j = Math.max(0, j0); j <= Math.min(FOG_N - 1, j1); j++) {
-      const cx = this.b.minx + (i + 0.5) * c, cz = this.b.minz + (j + 0.5) * c;
+      const cx = b.minx + (i + 0.5) * c, cz = b.minz + (j + 0.5) * c;
       if (Math.hypot(cx - x, cz - z) < r && !f[j * FOG_N + i]) { f[j * FOG_N + i] = 1; this.progress.dirty = true; }
     }
   }
   discovered() { let n = 0; for (const v of this.progress.fog) n += v; return n / this.progress.fog.length; }
 
-  drawRoads() {
-    const g = this.graph, b = this.b;
-    const W = 2048, H = Math.round(W * (b.maxz - b.minz) / (b.maxx - b.minx));
+  // immagine delle strade sul riquadro b. maxSide: lato massimo in pixel.
+  // outer = true: solo strade principali (classe ≤ 5), per l'hinterland
+  drawRoads(b, maxSide, outer) {
+    const g = this.graph;
+    const bw = b.maxx - b.minx, bh = b.maxz - b.minz;
+    const W = bw >= bh ? maxSide : Math.max(1, Math.round(maxSide * bw / bh));
+    const H = bw >= bh ? Math.max(1, Math.round(W * bh / bw)) : maxSide;
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const x = c.getContext('2d');
     x.fillStyle = '#20242c'; x.fillRect(0, 0, W, H);
     const sx = W / (b.maxx - b.minx), sz = H / (b.maxz - b.minz);
-    const passes = [
+    const passes = outer ? [
+      { test: (cls, f) => (f & 1) && cls >= 4 && cls <= 5, color: '#a3a6ad', w: 1 },
+      { test: (cls, f) => (f & 1) && cls < 4, color: '#f2d27a', w: 1.6 },
+    ] : [
       { test: (cls, f) => !(f & 1) && (f & 2), color: 'rgba(120,130,120,0.35)', w: 0.6 },
       { test: (cls, f) => (f & 1) && cls >= 6, color: '#5d6270', w: 0.9 },
       { test: (cls, f) => (f & 1) && cls >= 4 && cls < 6, color: '#a3a6ad', w: 1.6 },
       { test: (cls, f) => (f & 1) && cls < 4, color: '#f2d27a', w: 2.6 },
     ];
+    // archi che toccano il riquadro (con un po' di margine): fuori non serve disegnarli
+    const M = 200, inBox = new Uint8Array(g.nE);
+    for (let e = 0; e < g.nE; e++) {
+      const p = g.edgePoints(e);
+      for (let i = 0; i < p.length; i += 2) if (p[i] > b.minx - M && p[i] < b.maxx + M && p[i + 1] > b.minz - M && p[i + 1] < b.maxz + M) { inBox[e] = 1; break; }
+    }
     for (const pass of passes) {
       x.strokeStyle = pass.color; x.lineWidth = pass.w; x.lineCap = 'round'; x.beginPath();
       for (let e = 0; e < g.nE; e++) {
-        if (!pass.test(g.cls(e), g.flags(e))) continue;
+        if (!inBox[e] || !pass.test(g.cls(e), g.flags(e))) continue;
         const p = g.edgePoints(e);
         x.moveTo((p[0] - b.minx) * sx, (p[1] - b.minz) * sz);
         for (let i = 2; i < p.length; i += 2) x.lineTo((p[i] - b.minx) * sx, (p[i + 1] - b.minz) * sz);
@@ -123,11 +148,14 @@ export class CityMap {
     const toS = (wx, wz) => [ox + wx * scale, oz + wz * scale];
     this.view = { ox, oz, scale };
     x.fillStyle = '#14171d'; x.fillRect(0, 0, cw, ch);
-    const [rx, rz] = toS(b.minx, b.minz);
     x.imageSmoothingEnabled = true;
-    x.drawImage(this.roads, rx, rz, W * scale, H * scale);
-    // nebbia: rumore che scorre, ritagliato dove la città è già scoperta
-    const fl = this.fogLayer; const fw = Math.max(1, Math.round(W * scale)), fh = Math.max(1, Math.round(H * scale));
+    // prima l'hinterland (solo strade principali), poi sopra Milano con tutti i dettagli
+    if (this.outer) { const [ux, uz] = toS(b.minx, b.minz); x.drawImage(this.outer, ux, uz, W * scale, H * scale); }
+    const fb = this.fb, FW = fb.maxx - fb.minx, FH = fb.maxz - fb.minz;
+    const [rx, rz] = toS(fb.minx, fb.minz);
+    x.drawImage(this.roads, rx, rz, FW * scale, FH * scale);
+    // nebbia (solo su Milano): rumore che scorre, ritagliato dove la città è già scoperta
+    const fl = this.fogLayer; const fw = Math.max(1, Math.round(FW * scale)), fh = Math.max(1, Math.round(FH * scale));
     if (fl.width !== fw || fl.height !== fh) { fl.width = fw; fl.height = fh; }
     const fx = fl.getContext('2d');
     fx.globalCompositeOperation = 'source-over'; fx.clearRect(0, 0, fw, fh);

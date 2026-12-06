@@ -90,11 +90,11 @@ export class Pads {
 }
 
 // ---- navigazione dei menu con il controller ----
-const FOCUSABLE = 'button:not([disabled]), select';
+const FOCUSABLE = 'button:not([disabled]), select, summary';
 
 function visibleScreen() {
   // la schermata più in alto tra quelle visibili (garage e traguardi sopra al menu)
-  const order = ['pause', 'results', 'mapscreen', 'garage', 'achscreen', 'menu'];
+  const order = ['pause', 'results', 'mapscreen', 'globe-screen', 'garage', 'achscreen', 'menu'];
   for (const id of order) { const el = document.getElementById(id); if (el && !el.classList.contains('hidden')) return el; }
   return null;
 }

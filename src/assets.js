@@ -1,5 +1,6 @@
 // Modelli 3D procedurali low-poly (originali): auto, moto, persona, traffico, rottami, freccia.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; return m; };
@@ -258,6 +259,41 @@ export function makePedestrian(seed) {
   g.scale.setScalar(0.92 + (seed % 7) * 0.025);
   return g;
 }
+
+// ---- alleggerimento: un modello fatto di tanti pezzi diventa una sola mesh (colori per vertice) ----
+// Così la scheda grafica disegna un veicolo del traffico con 1 chiamata invece di 10-15.
+// Restano separati i pezzi animati: lampeggianti, luci delle volanti, gambe e braccia dei pedoni.
+const bakedMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const tmpCol = new THREE.Color();
+export function bake(g) {
+  const keepSet = new Set([...(g.userData.legs || []), ...(g.userData.arms || [])]);
+  const keep = (o) => keepSet.has(o) || hazardMeshes.has(o) || o.material === sirenA || o.material === sirenB || o.material === haloMat || (o.material && o.material.transparent);
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), m = new THREE.Matrix4();
+  const geos = [], parts = [];
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let p = o; p && p !== g; p = p.parent) if (keep(p)) return;
+    const geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const k of Object.keys(geo.attributes)) if (k !== 'position' && k !== 'normal') geo.deleteAttribute(k);
+    geo.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
+    tmpCol.copy(o.material.color || tmpCol.setHex(0x888888));
+    if (o.material.emissive) tmpCol.add(o.material.emissive);
+    const n = geo.attributes.position.count, c = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { c[i * 3] = tmpCol.r; c[i * 3 + 1] = tmpCol.g; c[i * 3 + 2] = tmpCol.b; }
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    geos.push(geo); parts.push(o);
+  });
+  if (geos.length < 2) { geos.forEach((x) => x.dispose()); return g; }
+  for (const o of parts) { o.parent.remove(o); o.geometry.dispose(); }
+  const mesh = new THREE.Mesh(mergeGeometries(geos), bakedMat);
+  geos.forEach((x) => x.dispose());
+  mesh.castShadow = true; g.add(mesh);
+  g.userData.wheels = []; g.userData.baked = mesh;
+  return g;
+}
+// libera la memoria della scheda grafica quando un oggetto sparisce per sempre
+export function disposeModel(g) { g.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }
 
 // selettore di veicolo: piattaforma luminosa con un ologramma che fa girare i mezzi
 function iconTexture(txt, bg) {
