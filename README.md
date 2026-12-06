@@ -104,7 +104,7 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 
 ## Regole
 
-- Tutti partono dallo stesso punto e arrivano allo stesso traguardo (5 gare reali: Centrale → Darsena, Duomo → Città Studi, San Siro → Castello, Gae Aulenti → Porta Romana, Arco della Pace → Duomo).
+- Tutti partono dallo stesso punto e arrivano allo stesso traguardo (8 gare reali, in ordine di sblocco: Arco della Pace → Duomo, Duomo → Città Studi, Centrale → Darsena, Gae Aulenti → Porta Romana, San Siro → Castello, Castello → CityLife, Bosco Verticale → Darsena, Centrale → San Siro; più sono avanti più pagano).
 - Auto: 100 punti vita. Moto: 45 e più fragile. Onewheel: 28, lenta ma va sui marciapiedi a piena velocità. A piedi non muori: se ti investono o ti colpiscono resti stordito per qualche secondo (poi 1,5 s di immunità).
 - Le hitbox seguono la sagoma del mezzo (una fila di cerchi lungo la carrozzeria).
 - Fondo: il pavé riduce aderenza e sterzo e fa vibrare la camera; moto e onewheel scivolano sui binari del tram. Più danni prendi, meno sterza il mezzo e più tira da un lato (l'HUD mostra «guida %»).

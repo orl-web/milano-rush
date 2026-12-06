@@ -99,7 +99,7 @@ export const ACHIEVEMENTS = [
   { id: 'distance-50', icon: '🛣️', name: 'Pendolare', desc: 'Percorri 50 km in totale', reward: 400, test: (s) => s.km >= 50 },
   { id: 'explore-5', icon: '🧭', name: 'Esploratore', desc: 'Scopri il 5% di Milano', reward: 250, test: (s) => s.explored >= 0.05 },
   { id: 'explore-20', icon: '🗺️', name: 'Cartografo', desc: 'Scopri il 20% di Milano', reward: 800, test: (s) => s.explored >= 0.2 },
-  { id: 'all-races', icon: '🔓', name: 'Nessun segreto', desc: 'Sblocca tutte le gare', reward: 500, test: (s) => s.racesUnlocked >= 5 },
+  { id: 'all-races', icon: '🔓', name: 'Nessun segreto', desc: 'Sblocca tutte le gare', reward: 500, test: (s) => s.racesUnlocked >= 8 },
   { id: 'garage-3', icon: '🔧', name: 'Collezionista', desc: 'Possiedi 3 modelli acquistati', reward: 300, test: (s) => s.bought >= 3 },
   { id: 'drift-3', icon: '🌀', name: 'Di traverso', desc: 'Tieni un drift fino al turbo viola (livello 3)', reward: 200, test: (s) => s.driftTier >= 3 },
   { id: 'drifts-100', icon: '🔥', name: 'Re del traverso', desc: 'Ottieni 100 turbo con il drift', reward: 500, test: (s) => s.drifts >= 100 },

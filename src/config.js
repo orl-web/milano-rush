@@ -69,6 +69,9 @@ export const RACES = [
   { id: 'centrale-darsena', name: 'Centrale → Darsena', desc: 'Dalla Stazione Centrale ai Navigli attraverso il centro', start: [45.48445, 9.20395], end: [45.45330, 9.17880] },
   { id: 'gaeaulenti-portaromana', name: 'Gae Aulenti → Porta Romana', desc: 'Dai grattacieli di Porta Nuova alla Porta Romana', start: [45.48370, 9.19000], end: [45.45160, 9.20300] },
   { id: 'sansiro-castello', name: 'San Siro → Castello', desc: 'Dallo stadio al Castello Sforzesco', start: [45.47700, 9.12560], end: [45.46980, 9.17900] },
+  { id: 'castello-citylife', name: 'Castello → CityLife', desc: 'Dalla Torre del Filarete alle tre torri, passando per Sempione e Fiera', start: [45.46985, 9.18115], end: [45.47790, 9.15630] },
+  { id: 'bosco-darsena', name: 'Bosco Verticale → Darsena', desc: 'Da Porta Nuova ai Navigli attraversando tutto il centro', start: [45.48540, 9.18930], end: [45.45330, 9.17750] },
+  { id: 'centrale-sansiro', name: 'Centrale → San Siro', desc: 'La traversata più lunga: dalla stazione allo stadio', start: [45.48440, 9.20380], end: [45.47870, 9.12620] },
 ];
 
 export const VIEW = { loadRadius: 2, keepRadius: 3, fog: [260, 900] };
