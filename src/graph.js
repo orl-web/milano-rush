@@ -100,7 +100,7 @@ export class RoadGraph {
     const cost = (e) => {
       let c = this.len[e];
       const cl = this.cls(e);
-      if (mode === 'car') { if (cl >= 8) c *= 1.6; else if (cl <= 4) c *= 0.85; }
+      if (mode === 'car') { if (cl >= 8) c *= 1.6; else if (cl <= 4) c *= 0.75; else if (cl === 5) c *= 0.9; }
       if (mode === 'foot' && cl <= 5) c *= 1.15;
       if (jitter) c *= 1 + jitter * (((e * 2654435761 + seed * 40503) >>> 0) % 1000) / 1000;
       return c;

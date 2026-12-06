@@ -409,7 +409,7 @@ export class Racer {
       this.stats = this.stats || { stuck: 0, warps: 0 }; this.stats.stuck++;
       ai.stuckTimes = (ai.stuckTimes || []).filter((t) => this.clock - t < 12); ai.stuckTimes.push(this.clock);
       // dopo 3 blocchi in 12 s si rimette sul percorso; se il giocatore lo sta guardando da vicino prova ancora un po' a liberarsi da solo
-      const seen = Racer.viewer && Math.hypot(Racer.viewer.x - this.x, Racer.viewer.z - this.z) < 45;
+      const seen = Racer.viewer && Racer.viewer !== this && Math.hypot(Racer.viewer.x - this.x, Racer.viewer.z - this.z) < 45;
       if (ai.stuckTimes.length >= (seen ? 5 : 3)) {
         const [nx, nz] = this.pointAhead(ai.idx, 14);
         const [ax, az] = this.pointAhead(ai.idx, 20);
@@ -424,11 +424,26 @@ export class Racer {
     // sterzo graduale con un pizzico di imprecisione umana
     const ang = this.steerTo(tx, tz, 0);
     const wobble = Math.sin(this.clock * 1.7 + this.id * 3) * 0.4 * (1.05 - this.skill);
-    this.steerSmooth(clamp(ang * 2.4, -1, 1) + (foot ? 0 : wobble), dt);
+    // modalità Caos: sbandate improvvise, colpi di freno a mano e cambi di corsia a caso
+    let chaosSteer = 0;
+    const chaosOn = Racer.chaos && (this.mode === 'car' || this.mode === 'moto');
+    if (chaosOn) {
+      ai.chaosT = (ai.chaosT ?? 1 + Math.random() * 3) - dt;
+      if (ai.chaosT <= 0) { ai.chaosT = 1.5 + Math.random() * 4; ai.chaosKind = Math.floor(Math.random() * 4); ai.chaosDur = 0.4 + Math.random() * 0.9; ai.chaosDir = Math.random() < 0.5 ? -1 : 1; }
+      if (ai.chaosDur > 0) {
+        ai.chaosDur -= dt;
+        if (ai.chaosKind === 0) chaosSteer = ai.chaosDir * 0.55; // sbandata
+        else if (ai.chaosKind === 1 && sp > 9) c.handbrake = true; // derapata
+        else if (ai.chaosKind === 2) ai.offset += ai.chaosDir * dt * 4; // cambia corsia di colpo
+      }
+      chaosSteer += Math.sin(this.clock * 3.1 + this.id) * 0.18;
+    }
+    this.steerSmooth(clamp(ang * 2.4, -1, 1) + (foot ? 0 : wobble + chaosSteer), dt);
     // gas e freno dosati
     if (sp < vTarget - 0.5) c.throttle = clamp((vTarget - sp) / 4, 0.35, 1);
     else if (sp > vTarget + 1.5) c.brake = clamp((sp - vTarget) / 6, 0.3, 1);
     if (!foot && Math.abs(ang) > 1.3 && sp > 8) { c.throttle = 0; c.brake = 1; }
+    if (chaosOn && ai.chaosKind === 3 && ai.chaosDur > 0) { c.throttle = 0; c.brake = 0.8; } // frenata a caso
 
     // spara se a piedi e c'è un bersaglio davanti in classifica
     if (foot) {
@@ -475,7 +490,7 @@ export class Racer {
   }
   plan(finish) {
     const mode = this.prof.route;
-    const route = this.graph.route(this.x, this.z, finish.x, finish.z, mode, { jitter: 0.25, seed: this.id * 7 + this.wrecks });
+    const route = this.graph.route(this.x, this.z, finish.x, finish.z, mode, { jitter: Racer.chaos ? 0.7 : 0.25, seed: this.id * 7 + this.wrecks + (Racer.chaos ? (this.chaosSeed ??= (Math.random() * 1000) | 0) : 0) });
     this.ai.route = route; this.ai.idx = 0; this.ai.replan = 3;
   }
 }

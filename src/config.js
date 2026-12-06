@@ -72,5 +72,5 @@ export const RACES = [
 ];
 
 export const VIEW = { loadRadius: 2, keepRadius: 3, fog: [260, 900] };
-export const TRAFFIC = { count: 50, spawnMin: 70, spawnMax: 380, despawn: 460, parked: 16, riders: 14, trams: 6, peds: 30, pads: 20 };
+export const TRAFFIC = { count: 60, spawnMin: 70, spawnMax: 380, despawn: 460, parked: 16, riders: 14, trams: 6, peds: 30, pads: 20 };
 export const SIGNAL_CYCLE = { green: 13, yellow: 3, allRed: 1.5 };

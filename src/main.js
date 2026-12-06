@@ -161,6 +161,7 @@ async function startRace() {
   show('menu', false); show('results', false); show('loading');
   S.bots = +$('opt-bots').value;
   traffic.density = +$('opt-traffic').value;
+  Racer.chaos = traffic.density >= 1.5; // in Caos i bot guidano in modo più imprevedibile
   renderer.shadowMap.enabled = sun.castShadow = $('opt-shadows').value === '1';
   const race = S.race;
   const [sx, sz] = project(...race.start);

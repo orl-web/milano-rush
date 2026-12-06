@@ -46,13 +46,15 @@ export class Traffic {
     x += dz * lane; z -= dx * lane;
     return { x, z, dx, dz, L };
   }
-  pickEdge(px, pz, minR, maxR, maxCls = 9, minCls = 1) {
+  // preferMain: scarta spesso le strade minori, così il traffico si concentra su viali e circonvallazioni
+  pickEdge(px, pz, minR, maxR, maxCls = 9, minCls = 1, preferMain = false) {
     for (let tries = 0; tries < 10; tries++) {
       const a = this.rnd() * Math.PI * 2, r = minR + this.rnd() * (maxR - minR);
       const near = this.graph.nearest(px + Math.cos(a) * r, pz + Math.sin(a) * r, 'car', 80);
       if (!near) continue;
       const cls = this.graph.cls(near.e);
       if (cls > maxCls || cls < minCls) continue;
+      if (preferMain && cls >= 6 && this.rnd() < 0.75) continue;
       return near;
     }
     return null;
@@ -68,7 +70,7 @@ export class Traffic {
 
   // ---- auto in movimento ----
   spawnCar(px, pz, minR = TRAFFIC.spawnMin) {
-    const near = this.pickEdge(px, pz, minR, TRAFFIC.spawnMax);
+    const near = this.pickEdge(px, pz, minR, TRAFFIC.spawnMax, 9, 1, true);
     if (!near) return null;
     const e = near.e, cls = this.graph.cls(e);
     const oneway = this.graph.flags(e) & F_ONEWAY;
@@ -221,7 +223,7 @@ export class Traffic {
       if (back && !ignoreOneway && (g.flags(ne) & F_ONEWAY)) continue;
       const s = this.sample(ne, back, 0.5, 0);
       const turn = end.dx * s.dx + end.dz * s.dz;
-      opts.push({ ne, back, w: 0.4 + Math.max(0, turn) * 1.5 + (g.cls(ne) <= 5 ? 0.4 : 0) });
+      opts.push({ ne, back, w: 0.4 + Math.max(0, turn) * 1.5 + (g.cls(ne) <= 5 ? 0.9 : 0) });
     }
     if (!opts.length) return null;
     let tot = opts.reduce((a, o2) => a + o2.w, 0), r = this.rnd() * tot;
