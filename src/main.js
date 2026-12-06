@@ -700,6 +700,10 @@ function setupViews(humans) {
       const el = document.createElement('div'); el.className = 'vhud';
       el.innerHTML = `<b class="vname" style="background:#${p.color.toString(16).padStart(6, '0')}">${p.name}</b><span class="varrow"><svg viewBox="0 0 48 64"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="vdist"></span><span class="vpos"></span><span class="vspeed"></span><span class="vchain"></span><small class="vkeys">${deviceOf(i).name}: ${deviceOf(i).keys || PAD_KEYS}</small>`;
       box.appendChild(el); v.hud = el;
+      // in alto a destra del riquadro: salute del mezzo e, di fianco, l'ora del giorno
+      const el2 = document.createElement('div'); el2.className = 'vhud2';
+      el2.innerHTML = '<span class="vhp"><i></i></span><span class="vclock"></span>';
+      box.appendChild(el2); v.hud2 = el2;
     }
     return v;
   });
@@ -719,6 +723,7 @@ function layoutViews() {
     const [x, y, w, h] = rects[i];
     v.cam.aspect = w / h; v.cam.updateProjectionMatrix();
     if (v.hud) Object.assign(v.hud.style, { left: `${x + 8}px`, top: `${y + 8}px` });
+    if (v.hud2) Object.assign(v.hud2.style, { right: `${window.innerWidth - (x + w) + 8}px`, top: `${y + 8}px` });
   });
 }
 window.addEventListener('resize', layoutViews);
@@ -935,6 +940,13 @@ function updateViewHuds(dt) {
     el.querySelector('.vpos').textContent = `${st.indexOf(p) + 1}/${st.length}`;
     el.querySelector('.vspeed').textContent = `${Math.round(p.speed * 3.6)} km/h`;
     el.querySelector('.vchain').textContent = p.chain.slice(p.chainIdx).map((m) => ICON[m]).join('');
+    if (v.hud2) {
+      const foot = p.mode === 'foot', f = foot ? 1 : Math.max(0, p.hp / p.prof.hp), bar = v.hud2.querySelector('.vhp i');
+      bar.style.width = `${f * 100}%`;
+      bar.style.background = foot ? '#9b5de5' : f > 0.5 ? '#38e07b' : f > 0.25 ? '#ffd166' : '#e63946';
+      v.hud2.querySelector('.vhp').title = foot ? 'A piedi' : `Salute ${Math.round(f * 100)}%`;
+      v.hud2.querySelector('.vclock').textContent = $('clock').textContent;
+    }
   }
 }
 function tick(dt, now) {
