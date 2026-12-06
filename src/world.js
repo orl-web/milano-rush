@@ -111,7 +111,7 @@ export class World {
   // ---- costruzione mesh e collisioni di un chunk ----
   build(key, data) {
     const [cx, cz] = key.split('_').map(Number);
-    const ch = { key, cx, cz, group: new THREE.Group(), segs: [], cells: new Set(), roads: [], roadCells: new Set(), water: [] };
+    const ch = { key, cx, cz, group: new THREE.Group(), segs: [], cells: new Set(), roads: [], roadCells: new Set(), water: [], foot: [] };
     const addSeg = (x0, z0, x1, z1, type, r = 0) => {
       const idx = ch.segs.length; ch.segs.push([x0, z0, x1, z1, type, r]);
       const pad = r + 0.01;
@@ -135,6 +135,12 @@ export class World {
       const base = tall ? 0x8fa3b5 : (h > 40 && Math.abs(A) > 3000 ? 0xefe6dc : FACADES[(id >>> 0) % FACADES.length]);
       col.setHex(base);
       const n = pts.length / 2;
+      // impronta a terra (per sapere se un punto è dentro un edificio)
+      if (minH < 2) {
+        let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9;
+        for (let i = 0; i < pts.length; i += 2) { bx0 = Math.min(bx0, pts[i]); bx1 = Math.max(bx1, pts[i]); bz0 = Math.min(bz0, pts[i + 1]); bz1 = Math.max(bz1, pts[i + 1]); }
+        ch.foot.push({ pts, bx0, bz0, bx1, bz1 });
+      }
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
         const x0 = pts[i * 2], z0 = pts[i * 2 + 1], x1 = pts[j * 2], z1 = pts[j * 2 + 1];
@@ -353,6 +359,24 @@ export class World {
     const nx = ox / d, nz = oz / d, depth = R - d;
     body.x += nx * depth; body.z += nz * depth;
     return { nx, nz, depth };
+  }
+  // il punto è dentro un edificio?
+  insideBuilding(x, z) {
+    // un edificio può stare nel chunk accanto: si guardano anche i vicini
+    const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const ch = this.chunks.get(chunkKey(cx + i, cz + j));
+      if (ch) for (const b of ch.foot) {
+        if (x < b.bx0 || x > b.bx1 || z < b.bz0 || z > b.bz1) continue;
+        if (pointInPoly(x, z, b.pts)) return true;
+      }
+    }
+    return false;
+  }
+  // un posto libero da edifici, muri, recinzioni e rottami dove far comparire qualcosa di raggio r
+  clearSpot(x, z, r) {
+    if (this.insideBuilding(x, z)) return false;
+    return !this.collideCircle({ x, z, radius: r }, 'car', null);
   }
   // Superficie sotto un punto
   surface(x, z) {

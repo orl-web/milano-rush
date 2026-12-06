@@ -57,7 +57,14 @@ export class Traffic {
     }
     return null;
   }
-  free(x, z, d) { return !this.all.some((o) => Math.hypot(o.x - x, o.z - z) < d); }
+  // libero da altri veicoli, pedoni e concorrenti, e lontano da edifici, muri e rottami
+  free(x, z, d, r = 0.6) {
+    if (this.all.some((o) => Math.hypot(o.x - x, o.z - z) < d)) return false;
+    if (this.others && this.others.some((o) => o.isRacer && Math.hypot(o.x - x, o.z - z) < d)) return false;
+    return this.world.clearSpot(x, z, r);
+  }
+  // non in mezzo a un incrocio: almeno m metri dai due capi dell'arco
+  offJunction(e, s, m) { const L = this.graph.len[e]; return L < m * 2 + 2 ? false : s > m && s < L - m; }
 
   // ---- auto in movimento ----
   spawnCar(px, pz, minR = TRAFFIC.spawnMin) {
@@ -75,7 +82,7 @@ export class Traffic {
     if (car.persona === 'hurry') car.cruise = Math.min(30, car.cruise * 2);
     if (car.persona === 'taxi') car.cruise *= 1.15;
     const smp = this.sample(e, dir, car.s, lane);
-    if (!this.free(smp.x, smp.z, 12)) { forgetHazards(v.mesh); return null; }
+    if (!this.offJunction(e, car.s, 8) || !this.free(smp.x, smp.z, 12, 1.0)) { forgetHazards(v.mesh); return null; }
     car.x = smp.x; car.z = smp.z; car.h = Math.atan2(smp.dx, -smp.dz);
     car.speed = car.cruise * 0.7;
     this.scene.add(car.mesh);
@@ -95,7 +102,7 @@ export class Traffic {
     const s = 10 + this.rnd() * (L - 20);
     const lane = -(w / 2 - v.width / 2 - 0.4); // accostato a destra, dentro la corsia
     const smp = this.sample(e, dir, s, lane);
-    if (!this.free(smp.x, smp.z, 14)) return null;
+    if (!this.free(smp.x, smp.z, 14, 1.0)) { forgetHazards(v.mesh); return null; }
     const hc = hitCircles(v.length, v.width);
     const p = { parked: true, e, dir, s, x: smp.x, z: smp.z, h: Math.atan2(smp.dx, -smp.dz), vx: 0, vz: 0, speed: 0, mesh: v.mesh, radius: v.length / 2, hitR: hc.r, hitOffs: hc.offs, length: v.length, mass: 1900, state: 'parked', timer: 0, kinematic: true };
     p.mesh.position.set(p.x, 0, p.z); p.mesh.rotation.y = -p.h;
@@ -110,8 +117,10 @@ export class Traffic {
     const e = near.e, cls = this.graph.cls(e), w = LANE_WIDTH[cls] || 7;
     const dir = this.rnd() < 0.5 ? 0 : 1; // anche contromano
     const lane = (this.rnd() - 0.5) * (w - 1.6);
-    const smp = this.sample(e, dir, this.rnd() * this.graph.len[e], lane);
-    if (!this.free(smp.x, smp.z, 6)) return null;
+    const s0 = this.rnd() * this.graph.len[e];
+    if (!this.offJunction(e, s0, 5)) return null;
+    const smp = this.sample(e, dir, s0, lane);
+    if (!this.free(smp.x, smp.z, 6, 0.45)) return null;
     const hc = hitCircles(1.7, 0.6);
     const r = { rider: true, e, dir, s: 0, lane, speed: 6 + this.rnd() * 3, cruise: 6 + this.rnd() * 3, mesh: makeRider((this.rnd() * 1e6) | 0), radius: 0.85, hitR: hc.r, hitOffs: hc.offs, length: 1.7, mass: 110, state: 'drive', x: smp.x, z: smp.z, vx: 0, vz: 0, h: Math.atan2(smp.dx, -smp.dz), timer: 0, crossIn: 4 + this.rnd() * 14, kinematic: true };
     r.s = this.nearestS(e, dir, smp.x, smp.z);
@@ -138,7 +147,7 @@ export class Traffic {
     const dir = this.rnd() < 0.5 ? 0 : 1, side = this.rnd() < 0.5 ? -1 : 1;
     const lane = side * (w / 2 + 1.1);
     const smp = this.sample(e, dir, this.rnd() * this.graph.len[e], lane);
-    if (!this.free(smp.x, smp.z, 2)) return null;
+    if (!this.free(smp.x, smp.z, 2, 0.3)) return null;
     const run = this.rnd() < 0.18;
     const seed = (this.rnd() * 1e6) | 0;
     const o = { ped: true, run, e, dir, s: 0, lane, speed: run ? 3.4 + this.rnd() * 0.9 : 1.2 + this.rnd() * 0.5, mesh: makePedestrian(seed), radius: 0.35, hitR: 0.32, hitOffs: [0], length: 0.6, mass: 75, state: 'drive', x: smp.x, z: smp.z, vx: 0, vz: 0, h: Math.atan2(smp.dx, -smp.dz), timer: 0, crossIn: 8 + this.rnd() * 30, kinematic: true, anim: 0 };
@@ -169,14 +178,28 @@ export class Traffic {
     let target = o.cruise;
     if (gap < 2) { if (o.run) o.passT = 1.5; else target = 0.4; }
     o.passT = Math.max(0, (o.passT || 0) - dt);
-    const want = Math.sign(o.lane) * (w / 2 + 1.1) - (o.passT > 0 ? Math.sign(o.lane) * 1.6 : 0);
+    // dove il marciapiede è dentro un palazzo (vie strette) si cammina sul bordo della strada
+    o.chkT = (o.chkT || 0) - dt;
+    if (o.chkT <= 0) {
+      o.chkT = 0.4;
+      const L = this.graph.len[o.e], s2 = Math.min(o.s + 2, L), side0 = Math.sign(o.lane) || 1;
+      const ahead = this.sample(o.e, o.dir, s2, side0 * (w / 2 + 1.1));
+      if (!this.world.clearSpot(ahead.x, ahead.z, 0.3)) {
+        // marciapiede chiuso: passa dall'altra parte se è libera, altrimenti sparisce (ne comparirà un altro)
+        const other = this.sample(o.e, o.dir, s2, -side0 * (w / 2 + 1.1));
+        if (this.world.clearSpot(other.x, other.z, 0.3) && !(o.passT > 0)) { o.crossTo = -side0 * (w / 2 + 1.1); o.crossing = 20; }
+        else if (Math.hypot(o.x - this.px, o.z - this.pz) > 60) { o.state = 'dead'; o.timer = 10; }
+        else o.narrow = true;
+      } else o.narrow = false;
+    }
+    const want = Math.sign(o.lane) * (o.narrow ? w / 2 - 0.4 : w / 2 + 1.1) - (o.passT > 0 ? Math.sign(o.lane) * 1.6 : 0);
     o.lane += Math.max(-dt * 2, Math.min(dt * 2, want - o.lane));
     o.speed += Math.max(-4 * dt, Math.min(2 * dt, target - o.speed));
     const side = Math.sign(o.lane);
     this.advance(o, dt, true);
     // dopo un incrocio resta sul suo lato della strada
     const w2 = LANE_WIDTH[this.graph.cls(o.e)] || 7;
-    if (Math.abs(Math.abs(o.lane) - (w2 / 2 + 1.1)) > 0.5 && !(o.passT > 0)) o.lane = side * (w2 / 2 + 1.1);
+    if (Math.abs(Math.abs(o.lane) - (w2 / 2 + 1.1)) > 0.5 && !(o.passT > 0) && !o.narrow) o.lane = side * (w2 / 2 + 1.1);
   }
   fill(px, pz) {
     for (let n = 0; this.peds.length < TRAFFIC.peds * this.density && n < 80; n++) this.spawnPed(px, pz, 15);
@@ -207,7 +230,7 @@ export class Traffic {
   }
 
   update(dt, px, pz, others) {
-    this.px = px; this.pz = pz;
+    this.px = px; this.pz = pz; this.others = others;
     for (const list of [this.cars, this.parked, this.riders, this.peds]) {
       for (let i = list.length - 1; i >= 0; i--) {
         const o = list[i];
@@ -368,8 +391,10 @@ export class Traffic {
       r.crossing -= dt;
       const fx = Math.sin(r.h), fz = -Math.cos(r.h);
       r.vx = fx * r.speed; r.vz = fz * r.speed;
-      r.x += r.vx * dt; r.z += r.vz * dt;
-      const hit = this.world.collide(r, 'car');
+      const nx0 = r.x + r.vx * dt, nz0 = r.z + r.vz * dt;
+      const blocked = this.world.insideBuilding(nx0 + r.vx * 0.15, nz0 + r.vz * 0.15);
+      if (!blocked) { r.x = nx0; r.z = nz0; }
+      const hit = this.world.collide(r, 'car') || blocked;
       if (r.crossing <= 0 || hit) {
         const n = this.graph.nearest(r.x, r.z, 'car', 60);
         if (n && this.graph.cls(n.e) <= 9) {

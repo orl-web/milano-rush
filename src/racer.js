@@ -76,14 +76,21 @@ export class Racer {
     this.chainIdx++;
     this.wrecks++;
     // esce di lato rispetto al rottame
-    const rx = Math.cos(this.h), rz = Math.sin(this.h);
-    this.x += rx * 2.6; this.z += rz * 2.6;
+    this.stepAside(2.6);
     this.vx *= 0.25; this.vz *= 0.25;
     this.setMode(this.mode);
     this.invuln = 1.6;
     this.events.push({ type: 'wreck', from: old, to: this.mode });
   }
 
+  // esce di lato dal mezzo: a destra se c'è posto, altrimenti a sinistra, altrimenti resta dov'è
+  stepAside(d) {
+    const rx = Math.cos(this.h), rz = Math.sin(this.h);
+    for (const s of [1, -1]) {
+      const x = this.x + rx * d * s, z = this.z + rz * d * s;
+      if (this.world.clearSpot(x, z, 0.35)) { this.x = x; this.z = z; return; }
+    }
+  }
   // abbandona il mezzo: scende e prosegue a piedi, perdendo questo mezzo e i successivi della catena
   abandon() {
     if (this.mode === 'foot' || this.finished) return false;
@@ -96,8 +103,7 @@ export class Racer {
     this.world.dynamic.push({ x: this.x, z: this.z, r: old === 'car' ? 1.9 : 0.7, mesh: w, t: 0 });
     this.chain = [...this.chain.slice(0, this.chainIdx + 1), 'foot'];
     this.chainIdx++;
-    const rx = Math.cos(this.h), rz = Math.sin(this.h);
-    this.x += rx * (old === 'car' ? 2.2 : 1.2); this.z += rz * (old === 'car' ? 2.2 : 1.2);
+    this.stepAside(old === 'car' ? 2.2 : 1.2);
     this.vx *= 0.3; this.vz *= 0.3;
     this.setMode('foot');
     this.invuln = 1;
@@ -402,11 +408,14 @@ export class Racer {
     if (ai.stuck > 1.6) {
       this.stats = this.stats || { stuck: 0, warps: 0 }; this.stats.stuck++;
       ai.stuckTimes = (ai.stuckTimes || []).filter((t) => this.clock - t < 12); ai.stuckTimes.push(this.clock);
-      if (ai.stuckTimes.length >= 3) {
+      // dopo 3 blocchi in 12 s si rimette sul percorso; se il giocatore lo sta guardando da vicino prova ancora un po' a liberarsi da solo
+      const seen = Racer.viewer && Math.hypot(Racer.viewer.x - this.x, Racer.viewer.z - this.z) < 45;
+      if (ai.stuckTimes.length >= (seen ? 5 : 3)) {
         const [nx, nz] = this.pointAhead(ai.idx, 14);
         const [ax, az] = this.pointAhead(ai.idx, 20);
         this.place(nx, nz, Math.atan2(ax - nx, -(az - nz)));
         this.invuln = 1.5; ai.stuckTimes = []; ai.stuck = 0; this.stats.warps++;
+        this.events.push({ type: 'warp' });
         return;
       }
       ai.stuck = 0; ai.reverse = foot ? 0.5 : 1.1; ai.revSteer = -Math.sign(this.steerTo(tx, tz, 0)) || 1; ai.replan = Math.min(ai.replan, 0); return;

@@ -696,6 +696,7 @@ function tick(dt, now) {
     }
     const racing = S.phase === 'race' || S.phase === 'finished';
     if (S.phase === 'race') { S.time += dt; readPlayerInput(p); }
+    Racer.viewer = p;
     if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').textContent = p.mode === 'foot' ? '✹' : 'DRIFT'; $('t-fire').style.fontSize = p.mode === 'foot' ? '28px' : ''; $('t-abandon').style.visibility = p.mode === 'foot' ? 'hidden' : ''; }
     else if (S.phase === 'countdown') { p.ctrl.throttle = p.ctrl.brake = p.ctrl.steer = 0; }
     if (S.phase === 'finished' && !p.finished) p.ctrl.throttle = 0;
@@ -719,6 +720,7 @@ function tick(dt, now) {
           gp.rumble(0.2 * ev.tier, 0.5, 150 + 100 * ev.tier);
         }
         if (ev.type === 'abandon') spark(r.x, r.z, 6, 0xcccccc);
+        if (ev.type === 'warp') spark(r.x, r.z, 10, 0x29d3ff);
         if (ev.type === 'driftfail' && r === p) driftMsg('Drift perso!', 0);
         if (ev.type === 'crash' && r === p) gp.rumble(Math.min(1, ev.impact / 25), Math.min(1, ev.impact / 18), 180);
         if (ev.type === 'wreck') {
