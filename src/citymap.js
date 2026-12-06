@@ -159,6 +159,7 @@ export class CityMap {
       this.markers.push({ id: r.id, x: sx, y: sz });
     });
     if (opts.works) for (const w of opts.works) { const [qx, qz] = toS(w.x, w.z); x.fillStyle = '#ff4d4d'; x.fillRect(qx - 4, qz - 4, 8, 8); x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(qx - 4, qz - 4, 8, 8); }
+    if (opts.checkpoints) for (const c of opts.checkpoints) { const [qx, qz] = toS(c.x, c.z); x.fillStyle = '#16315e'; x.fillRect(qx - 6, qz - 6, 12, 12); x.strokeStyle = '#ff3a3a'; x.lineWidth = 2; x.strokeRect(qx - 6, qz - 6, 12, 12); x.fillStyle = '#fff'; x.font = 'bold 9px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P', qx, qz + 0.5); }
     if (opts.pads) for (const pd of opts.pads) { const [qx, qz] = toS(pd.x, pd.z); x.fillStyle = pd.ready ? '#29d3ff' : 'rgba(41,211,255,.3)'; x.beginPath(); x.arc(qx, qz, 5, 0, Math.PI * 2); x.fill(); if (pd.ready) { x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke(); } }
     if (opts.finish) { const [ex, ez] = toS(opts.finish.x, opts.finish.z); x.strokeStyle = '#38e07b'; x.lineWidth = 3; x.beginPath(); x.arc(ex, ez, 10 + Math.sin(this.t * 4) * 2, 0, Math.PI * 2); x.stroke(); }
     if (opts.player) {

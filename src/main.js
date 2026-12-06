@@ -12,6 +12,7 @@ import { VehiclePads } from './pads.js';
 import { makeFinishBeacon, makeBullet, makeSpark, blinkHazards, makeStartMarker } from './assets.js';
 import { RoadWorks } from './roadworks.js';
 import { ParkedRows } from './parking.js';
+import { Checkpoints } from './checkpoints.js';
 import { RoadFx } from './effects.js';
 import { Pads, B as PB, menuNav } from './gamepad.js';
 import { setupApp } from './app.js';
@@ -59,6 +60,7 @@ const pads = new VehiclePads(scene, graph);
 const roadworks = new RoadWorks(scene, world, graph);
 const roadFx = new RoadFx(scene, graph);
 const parking = new ParkedRows(scene, world, graph);
+const checkpoints = new Checkpoints(scene, world, signals);
 const progress = new Progress();
 const career = new Career(progress);
 let cityMap = null;
@@ -140,7 +142,7 @@ function clearRace() {
   for (const s of S.sparks) scene.remove(s.mesh);
   for (const d of world.dynamic) scene.remove(d.mesh);
   world.dynamic = []; S.racers = []; S.bullets = []; S.sparks = [];
-  parking.clear();
+  parking.clear(); checkpoints.clear();
   traffic.clear(); trams.clear(); pads.clear(); roadworks.clear(); signals.clearVisuals();
   for (const m of S.markers) scene.remove(m.mesh);
   S.markers = []; S.nearMarker = null;
@@ -203,6 +205,7 @@ async function startRace() {
   for (let i = 0; i < 3; i++) trams.spawn(sx, sz, 120, 500);
   pads.seed = (Math.random() * 1e9) | 0;
   pads.fill(sx, sz, [{ x: sx, z: sz }, { x: fx, z: fz }], { x: fx, z: fz });
+  checkpoints.place(sx, sz, fx, fz, 2, (Math.random() * 1e9) | 0);
   beacon.position.set(fx, 0, fz);
   beacon.rotation.y = -Math.atan2(sx - fx, -(sz - fz));
   beacon.visible = true;
@@ -604,6 +607,8 @@ function showResults() {
   const idx = RACES.findIndex((r) => r.id === S.race.id), me = S.player;
   const record = me.finished && progress.data.best[S.race.id] === me.finishTime;
   const lines = raceRewards({ pos, total: st.length, finished: me.finished, wrecks: me.wrecks, record, startMode: me.chain.length === 1 && me.chainIdx === 0 && S.startMode === 'foot' ? 'foot' : S.startMode, raceIndex: idx, stuns: S.run.stuns, pads: S.run.pads, drifts: S.run.drifts, shotWrecks: S.run.shotWrecks || 0 });
+  // multe dei posti di blocco: 10% dei guadagni della gara per ognuna
+  if (S.run.fines) { const gross = lines.reduce((a, l) => a + l[1], 0); lines.push([`🚓 Multa: rosso al posto di blocco${S.run.fines > 1 ? ` ×${S.run.fines}` : ''}`, -Math.round(gross * 0.1 * S.run.fines)]); }
   const tot = lines.reduce((a, l) => a + l[1], 0);
   const lvBefore = career.level;
   career.earn(tot);
@@ -614,7 +619,7 @@ function showResults() {
   }
   const got = career.checkAchievements(liveExtra());
   progress.save();
-  $('res-rewards').innerHTML = `<table>${lines.map(([t, c]) => `<tr><td>${t}</td><td>+${c} 💰</td></tr>`).join('')}${got.map((a) => `<tr class="ach"><td>${a.icon} Traguardo: ${a.name}</td><td>+${a.reward} 💰</td></tr>`).join('')}<tr class="tot"><td>Totale</td><td>+${tot + got.reduce((a, x) => a + x.reward, 0)} 💰</td></tr></table>
+  $('res-rewards').innerHTML = `<table>${lines.map(([t, c]) => `<tr class="${c < 0 ? 'fine' : ''}"><td>${t}</td><td>${c < 0 ? '−' + -c : '+' + c} 💰</td></tr>`).join('')}${got.map((a) => `<tr class="ach"><td>${a.icon} Traguardo: ${a.name}</td><td>+${a.reward} 💰</td></tr>`).join('')}<tr class="tot"><td>Totale</td><td>+${tot + got.reduce((a, x) => a + x.reward, 0)} 💰</td></tr></table>
     <div class="profile">${profileHeader(career)}</div>${career.level > lvBefore ? `<p class="lvup">⬆️ Livello ${career.level}! Nuovi modelli disponibili nel Garage.</p>` : ''}`;
   refreshProfile();
   $('res-note').textContent = note;
@@ -650,6 +655,7 @@ async function startFree() {
   traffic.seed = (Math.random() * 1e9) | 0; traffic.fill(near.x, near.z);
   for (let i = 0; i < 3; i++) trams.spawn(near.x, near.z, 120, 500);
   pads.seed = (Math.random() * 1e9) | 0; pads.fill(near.x, near.z, [{ x: near.x, z: near.z }]);
+  checkpoints.place(near.x, near.z, near.x, near.z, 2, (Math.random() * 1e9) | 0);
   roadworks.seed = (Math.random() * 1e9) | 0; roadworks.around(near.x, near.z, 7, [{ x: near.x, z: near.z, r: 150 }]);
   for (const race of RACES) if (progress.isUnlocked(race.id)) addMarker(race, false);
   beacon.visible = false;
@@ -687,7 +693,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   pollPads(dt);
   tick(dt, now);
-  if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null });
+  if (S.mapOpen && cityMap) cityMap.render($('bigmap'), { dt, player: S.player && S.phase !== 'menu' ? S.player : null, finish: S.phase !== 'menu' ? S.finish : null, selected: S.race.id, pads: S.phase !== 'menu' ? pads.list : null, works: S.phase !== 'menu' ? roadworks.list : null, checkpoints: S.phase !== 'menu' ? checkpoints.list : null });
   else if (S.phase === 'menu' && cityMap && !$('menu').classList.contains('hidden')) cityMap.render($('citymap'), { dt, selected: S.race.id });
   renderer.render(scene, camera);
 }
@@ -739,6 +745,15 @@ function tick(dt, now) {
     signals.update(dt, p.x, p.z);
     roadworks.update(p.x, p.z, S.free);
     if (S.free) updateMarkers(dt);
+    // posti di blocco: chi passa col rosso sotto i loro occhi prende la multa
+    if (S.phase === 'race' && S.run) {
+      const f = checkpoints.update(p);
+      if (f) {
+        S.run.fines = (S.run.fines || 0) + 1; gp.rumble(0.5, 0.5, 250);
+        if (S.free) { career.d.coins = Math.max(0, career.d.coins - 25); toast('🚓 Multa! Sei passato col rosso davanti a un posto di blocco: −25 💰', 3.5); }
+        else toast('🚓 Multa! Sei passato col rosso davanti a un posto di blocco: −10% dei guadagni della gara', 3.5);
+      }
+    }
     parking.update(dt, p.x, p.z);
     traffic.update(dt, p.x, p.z, all);
     trams.update(dt, p.x, p.z, all);
@@ -784,7 +799,7 @@ requestAnimationFrame(frame);
 
 // accesso per il debug dalla console: __game.step(n) avanza n fotogrammi da 1/60 s anche a schermo nascosto
 window.__game = {
-  S, world, graph, traffic, trams, parking, signals, pads, progress, career, camera, keys, roadFx, gp,
+  S, world, graph, traffic, trams, parking, checkpoints, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
   step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderer.render(scene, camera); },
 };

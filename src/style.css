@@ -157,8 +157,10 @@ button.big.alt { background: #29d3ff; color: #06202a; }
 #res-rewards table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 14px; }
 #res-rewards td { padding: 4px; text-align: left; }
 #res-rewards td:last-child { text-align: right; color: #ffd166; font-weight: 700; }
+#res-rewards tr.fine td { color: #ff6b6b; }
 #res-rewards tr.tot td { border-top: 1px solid rgba(255,255,255,.15); font-weight: 800; }
 #res-rewards tr.ach td:first-child { color: #ffd166; }
+#res-rewards tr.ach { display: table-row; opacity: 1; background: none; padding: 0; border-radius: 0; }
 #res-rewards .profile { justify-content: center; margin-top: 6px; }
 .lvup { color: var(--accent); font-weight: 800; }
 @media (max-width: 640px) { .up { grid-template-columns: 1fr auto; } .up button { grid-column: span 2; } }
