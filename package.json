@@ -7,9 +7,12 @@
     "dev": "vite --port 5191 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 4173",
-    "extract": "node tools/extract-milano.mjs",
-    "convert": "node tools/convert-tiles.mjs",
-    "graph": "node tools/build-graph.mjs"
+    "extract": "node --max-old-space-size=4096 tools/extract-milano.mjs",
+    "convert": "node tools/convert-all.mjs",
+    "merge": "node --max-old-space-size=4096 tools/merge-chunks.mjs",
+    "graph": "node --max-old-space-size=4096 tools/build-graph.mjs",
+    "extras": "node tools/build-extras.mjs",
+    "check-map": "node --max-old-space-size=4096 tools/check-map.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

@@ -1,18 +1,16 @@
-// Rete del tram e semafori.
-// Uso: node tools/build-extras.mjs
-// Output: public/map/tram.bin (stesso formato di graph.bin) e public/map/signals.json { s:[x,z,...] semafori, t:[x,z,...] fermate tram }
+// Rete del tram e semafori della città (zona interna + zona esterna).
+// Uso: node tools/build-extras.mjs [--city <id>]
+// Output: <outDir>/tram.bin (stesso formato di graph.bin) e <outDir>/signals.json { s:[x,z,...] semafori, t:[x,z,...] fermate tram }
 import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { project } from './geo.mjs';
+import { join } from 'node:path';
+import { project, CITY } from './geo.mjs';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const RAW = join(ROOT, 'data', 'raw');
-const OUT = join(ROOT, 'public', 'map');
+const RAW = CITY.rawDir;
+const OUT = CITY.outDir;
 mkdirSync(OUT, { recursive: true });
 
 const ways = [];
-for (const f of readdirSync(RAW).filter((f) => /^tile_\d_\d\.json$/.test(f))) {
+for (const f of readdirSync(RAW).filter((f) => /^tile_\d+_\d+\.json$/.test(f))) { // una tessera alla volta, si tengono solo i binari
   for (const el of JSON.parse(readFileSync(join(RAW, f), 'utf8')).elements) {
     const t = el.tags || {};
     if (el.t !== 'w' || t.railway !== 'tram' || !el.n) continue;

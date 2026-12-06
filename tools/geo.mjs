@@ -1,6 +1,9 @@
-// Proiezione condivisa: metri locali con origine in Piazza del Duomo.
+// Proiezione condivisa: metri locali con origine nel centro della città scelta con --city
+// (Milano: Piazza del Duomo; le città sono in tools/cities.mjs).
 // x = est, z = sud (convenzione three.js: -z è il nord).
-export const ORIGIN = { lat: 45.4642, lon: 9.19 };
+import { CITY } from './cities.mjs';
+export { CITY };
+export const ORIGIN = { lat: CITY.origin.lat, lon: CITY.origin.lon };
 export const KX = 111320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 export const KZ = 111132;
 export const CHUNK = 400; // lato di un chunk in metri
@@ -51,6 +54,7 @@ const DEFAULT_H = {
   school: 14, university: 18, hospital: 20, train_station: 18, hotel: 24, public: 18, civic: 16, kiosk: 3,
   construction: 10, service: 5, hut: 3, carport: 3, greenhouse: 4, stadium: 30, sports_hall: 12,
 };
+const MAX_H = CITY.maxHeight || 220; // altezza massima di un edificio (m), si può cambiare per città
 export function buildingHeight(t, id) {
   let h = parseFloat(t.height);
   if (!(h > 0)) {
@@ -64,7 +68,7 @@ export function buildingHeight(t, id) {
   }
   let min = parseFloat(t.min_height);
   if (!(min > 0)) { const ml = parseFloat(t['building:min_level']); min = ml > 0 ? ml * 3.2 : 0; }
-  return [Math.round(Math.min(Math.max(h, 2.5), 220) * 10) / 10, Math.round(min * 10) / 10];
+  return [Math.round(Math.min(Math.max(h, 2.5), MAX_H) * 10) / 10, Math.round(min * 10) / 10];
 }
 
 // ---- aree e linee ----
@@ -104,3 +108,28 @@ export function surfaceCode(s, cls) {
   if (/^(wood|metal|metal_grid)$/.test(s)) return 5;
   return 0;
 }
+
+// ---- zone della mappa ----
+// ZONA INTERNA: il rettangolo della città (per Milano il Comune), con tutti i dettagli.
+// ZONA ESTERNA: intorno, alleggerita (vedi tools/lighten.mjs). Per Milano è l'hinterland in un cerchio di 40 km dal Duomo,
+// per altre città può essere un rettangolo oppure mancare del tutto.
+export const INNER = CITY.inner;
+export const MILANO = INNER; // nome storico, usato ancora in alcuni script
+export const RADIUS = CITY.outer && CITY.outer.circle ? CITY.outer.circle : 0; // metri dall'origine (solo zona a cerchio)
+// AREA: rettangolo che contiene tutto quello che si importa
+export const AREA = RADIUS
+  ? { s: ORIGIN.lat - RADIUS / KZ, n: ORIGIN.lat + RADIUS / KZ, w: ORIGIN.lon - RADIUS / KX, e: ORIGIN.lon + RADIUS / KX }
+  : { ...(CITY.outer && CITY.outer.rect ? CITY.outer.rect : INNER) };
+export const HAS_OUTER = !!CITY.outer;
+export const insideInner = (lat, lon) => lat >= INNER.s && lat <= INNER.n && lon >= INNER.w && lon <= INNER.e;
+export const insideMilano = insideInner;
+// dentro la zona importata (interna + esterna)
+export const insideArea = (lat, lon) => {
+  if (RADIUS) {
+    const dx = (lon - ORIGIN.lon) * KX, dz = (lat - ORIGIN.lat) * KZ;
+    return dx * dx + dz * dz <= RADIUS * RADIUS;
+  }
+  return lat >= AREA.s && lat <= AREA.n && lon >= AREA.w && lon <= AREA.e;
+};
+export const insideCircle = insideArea; // nome storico
+export const GRID = CITY.grid || 16; // tessere GRID×GRID sul rettangolo AREA (vedi extract-milano.mjs)

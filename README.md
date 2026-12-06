@@ -122,6 +122,9 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - Auto: 100 punti vita. Moto: 45 e più fragile. Onewheel: 28, lenta ma va sui marciapiedi a piena velocità. A piedi non muori: se ti investono o ti colpiscono resti stordito per qualche secondo (poi 1,5 s di immunità).
 - Le hitbox seguono la sagoma del mezzo (una fila di cerchi lungo la carrozzeria).
 - Fondo: il pavé riduce aderenza e sterzo e fa vibrare la camera; moto e onewheel scivolano sui binari del tram. Più danni prendi, meno sterza il mezzo e più tira da un lato (l'HUD mostra «guida %»).
+- **Città**: nel menu tocca «🌍 cambia città» e scegli sul mappamondo. Ci sono **Milano** (con 40 km di hinterland: dentro il Comune c'è tutto il dettaglio, fuori strade principali, parchi, acqua ed edifici semplificati), **Barcellona** (tutto il comune) e **New York** (Manhattan dettagliata, gli altri quattro distretti alleggeriti). Le altre città del mondo sul mappamondo sono «in arrivo». Carriera, nebbia e sblocco delle gare sono di Milano; a Barcellona e New York le gare sono tutte aperte e i monumenti 3D per ora non ci sono.
+- **Navigatore** (in Esplora): apri la mappa (M), scegli «📍 Vai a» un monumento oppure tocca un punto: la freccia ti porta lì.
+- **Grafica**: nelle Opzioni scegli Alta, Media, Bassa o Automatica (abbassa da sola risoluzione, ombre e distanza visibile se il gioco rallenta).
 - **Gara libera**: nel menu scegli partenza e arrivo dalla lista dei monumenti, oppure premi «📍 Tocca la mappa» e tocca due punti sulla mappa (almeno 300 m di distanza). La gara compare in cima alla lista e paga un po' meno di quelle della carriera.
 - **Orario**: nel menu scegli l'ora di partenza (Adesso, 8:00, 13:00, 18:30, 23:00); il tempo scorre (un'ora di gioco ogni 2 minuti) con alba, tramonto e notte, e l'orologio è sotto il tempo di gara. Il traffico cresce nelle ore di punta (7-9:30 e 17-19:30) e cala di notte. I cancelli di parchi e giardini sono aperti dalle 7 alle 21 e ci passi anche con un mezzo; di notte sono chiusi (a piedi si scavalcano).
 - All'arrivo i risultati compaiono dopo 2 secondi e mezzo: per chi non è ancora arrivato c'è un tempo stimato.
@@ -137,31 +140,55 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 
 ## Mappa: come è stata importata
 
-I dati arrivano dall'estratto OpenStreetMap di Geofabrik per l'Italia Nord-Ovest. Da lì si ritaglia il Comune di Milano: 95.000 edifici, 4.000 km di strade per le auto, 8.900 km percorribili a piedi, parchi, acqua, Navigli, binari, muri e recinzioni.
+I dati arrivano dall'estratto OpenStreetMap di Geofabrik per l'Italia Nord-Ovest. Da lì si ritaglia Milano con l'hinterland, in un cerchio di 40 km dal Duomo: dentro il Comune (il rettangolo `MILANO` in `tools/geo.mjs`) c'è tutto il dettaglio, con 95.000 edifici, 4.000 km di strade per le auto, 8.900 km percorribili a piedi, parchi, acqua, Navigli, binari, muri e recinzioni.
 
-Per rifare l'importazione (per esempio per aggiornare la mappa):
+L'hinterland è alleggerito (regole in `tools/lighten.mjs`): niente edifici sotto 50 m² né `building:part`, gli edifici con più di 8 vertici diventano il loro rettangolo; solo strade da autostrada a zona residenziale (niente vialetti, ciclabili e sentieri), semplificate a 1,5 m; solo parchi, prati, boschi e acqua sopra 2000 m²; solo canali, fiumi e binari (niente muri e recinzioni).
+
+La pipeline in `tools/` sa importare più città: ognuna è una voce di `tools/cities.mjs` (file PBF, origine della mappa, zona interna a dettaglio pieno, zona esterna alleggerita oppure nessuna) e ogni script accetta `--city <id>`. Senza `--city` si lavora su Milano, nelle cartelle di sempre (`data/raw`, `data/parts`, `public/map`); le altre città usano `data/<id>/raw`, `data/<id>/parts` e `public/map/<id>/`, con gli stessi formati.
+
+| città | `--city` | estratto OSM | origine (0,0) | zona interna | zona esterna (alleggerita) |
+|---|---|---|---|---|---|
+| Milano | `milano` | `data/nord-ovest.osm.pbf` | Piazza del Duomo | Comune di Milano | hinterland, cerchio di 40 km |
+| Barcellona | `barcellona` | `data/cataluna.osm.pbf` | Plaça de Catalunya | tutto il comune | nessuna |
+| New York | `newyork` | `data/new-york.osm.pbf` | Times Square | Manhattan | i cinque distretti (rettangolo) |
+
+Gli estratti si scaricano da Geofabrik (non sono nel repository):
 
 ```powershell
 curl.exe -L -o data/nord-ovest.osm.pbf https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf
+curl.exe -L -o data/cataluna.osm.pbf https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf
+curl.exe -L -o data/new-york.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf
 ```
 
-```powershell
-node --max-old-space-size=8192 tools/extract-milano.mjs
-```
+Per rifare una città si lanciano i passi uno dopo l'altro (qui Barcellona; per Milano basta togliere `--city ...`, per New York si scrive `--city newyork`):
 
 ```powershell
-0..3 | ForEach-Object { $r = $_; 0..3 | ForEach-Object { node tools/convert-tile.mjs $r $_ } }
+node --max-old-space-size=4096 tools/extract-milano.mjs --city barcellona
+node tools/convert-all.mjs --city barcellona
+node --max-old-space-size=4096 tools/merge-chunks.mjs --city barcellona
+node --max-old-space-size=4096 tools/build-graph.mjs --city barcellona
+node tools/build-extras.mjs --city barcellona
+node --max-old-space-size=4096 tools/check-map.mjs --city barcellona
 ```
 
-```powershell
-node --max-old-space-size=8192 tools/merge-chunks.mjs; node --max-old-space-size=8192 tools/build-graph.mjs; node --max-old-space-size=8192 tools/build-extras.mjs
-```
+Gli stessi passi ci sono anche come script npm: `npm run extract -- --city barcellona`, poi `convert`, `merge`, `graph`, `extras` e `check-map` allo stesso modo.
+
+- `extract-milano.mjs` (nonostante il nome vale per tutte le città) ritaglia la zona dal PBF e la divide in tessere (`grid` in `cities.mjs`: 16×16 per Milano e New York, 8×8 per Barcellona).
+- `convert-all.mjs` converte le tessere 8 alla volta (un numero dopo la città cambia quante: `node tools/convert-all.mjs --city newyork 4`); una sola tessera si converte con `node tools/convert-tile.mjs --city <id> <riga> <colonna>`.
+- `check-map.mjs` controlla il risultato: peso dei file, `graph.bin` letto come fa il gioco, riquadro in metri, origine, rete principale per le auto, edifici e strade per zona.
+
+Per Milano bastano circa 1 GB di RAM e pochi minuti (estrazione 1 minuto, conversione mezzo minuto, unione 1 minuto, grafo 10 secondi).
 
 Le strade che passano sotto un edificio (androni e portici: `tunnel=building_passage` o `covered` in OpenStreetMap) sono incluse: nel gioco il muro del palazzo ha un varco con l'architrave e si passa sotto in auto, in moto o a piedi.
 
-Il risultato va in `public/map/`: `chunks/` contiene i quadrati da 400 m, `graph.bin` il grafo stradale, `tram.bin` la rete del tram e `signals.json` semafori e fermate.
+Il risultato va in `public/map/` (circa 28.000 chunk, 144 MB in tutto): `chunks/` contiene i quadrati da 400 m, `graph.bin` il grafo stradale, `tram.bin` la rete del tram e `signals.json` semafori e fermate.
 
-Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». È già scritta nel menu. I file in `public/map/` sono derivati da OpenStreetMap e sono distribuiti con la stessa licenza [ODbL](https://opendatacommons.org/licenses/odbl/). Per rifarli serve l'estratto `.osm.pbf` (circa 570 MB), che non è nel repository: si scarica con il primo comando qui sopra.
+Le altre città (stessi file, nelle loro cartelle):
+
+- Barcellona, `public/map/barcellona/`: 1.383 chunk, 76 MB in tutto (`graph.bin` 13 MB); 116.000 edifici e 180.000 parti di edifici, 7.800 km di strade (2.850 per le auto), 52 km di tram. Estrazione 25 secondi, il resto meno di un minuto.
+- New York, `public/map/newyork/`: 6.313 chunk, 128 MB in tutto (`graph.bin` 15 MB); a Manhattan 120.000 edifici e 5.900 km di strade (2.200 per le auto), negli altri distretti 830.000 edifici alleggeriti e 10.700 km di strade. Non ci sono tram. Estrazione 1 minuto, il resto circa un minuto; servono meno di 800 MB di RAM.
+
+Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». È già scritta nel menu. I file in `public/map/` sono derivati da OpenStreetMap e sono distribuiti con la stessa licenza [ODbL](https://opendatacommons.org/licenses/odbl/). Per rifarli serve l'estratto `.osm.pbf` della città, che non è nel repository: si scarica con i comandi qui sopra.
 
 ## Struttura
 
