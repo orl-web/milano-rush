@@ -2,7 +2,7 @@
 // con le 4 frecce, rider delivery in bici che vanno anche contromano e attraversano a caso.
 import { TRAFFIC, hitCircles } from './config.js';
 import { F_ONEWAY } from './graph.js';
-import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards } from './assets.js';
+import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards, makePoliceCar } from './assets.js';
 
 const LANE_WIDTH = { 1: 14, 2: 12, 3: 12, 4: 10, 5: 9, 6: 7, 7: 7, 8: 6, 9: 5 };
 const CRUISE = { 1: 22, 2: 18, 3: 14, 4: 13, 5: 12, 6: 10, 7: 9, 8: 6, 9: 6 };
@@ -75,13 +75,17 @@ export class Traffic {
     const e = near.e, cls = this.graph.cls(e);
     const oneway = this.graph.flags(e) & F_ONEWAY;
     const dir = oneway ? 0 : (this.rnd() < 0.5 ? 0 : 1);
-    const v = makeTrafficVehicle((this.rnd() * 1e6) | 0);
+    // ogni tanto una volante (al massimo 3 in giro), sulle strade non troppo strette
+    const police = cls <= 7 && this.rnd() < 0.06 && this.cars.filter((c) => c.police).length < 3;
+    const v = police ? { mesh: makePoliceCar(), length: 4.6, kind: 'police' } : makeTrafficVehicle((this.rnd() * 1e6) | 0);
     const w = LANE_WIDTH[cls] || 7;
     const lane = oneway ? (w >= 9 ? (this.rnd() < 0.5 ? -1 : 1) * w * 0.2 : 0) : -(w * 0.25);
     const hc = hitCircles(v.length, WIDTH[v.kind] || 1.85);
     const car = { e, dir, s: this.rnd() * this.graph.len[e], lane, shift: 0, speed: 0, cruise: (CRUISE[cls] || 9) * (0.8 + this.rnd() * 0.35), mesh: v.mesh, radius: v.length / 2, hitR: hc.r, hitOffs: hc.offs, length: v.length, mass: v.kind === 'bus' ? 9000 : 1300, kind: v.kind, state: 'drive', x: 0, z: 0, vx: 0, vz: 0, h: 0, timer: 0, kinematic: true };
-    car.persona = v.kind === 'taxi' ? 'taxi' : v.kind !== 'bus' && this.rnd() < 0.09 ? 'hurry' : 'normal';
+    car.persona = v.kind === 'taxi' ? 'taxi' : v.kind === 'police' ? 'hurry' : v.kind !== 'bus' && this.rnd() < 0.09 ? 'hurry' : 'normal';
+    if (police) { car.police = true; car.mass = 1600; }
     if (car.persona === 'hurry') car.cruise = Math.min(30, car.cruise * 2);
+    if (police) car.cruise = Math.min(36, (CRUISE[cls] || 9) * 2.6);
     if (car.persona === 'taxi') car.cruise *= 1.15;
     const smp = this.sample(e, dir, car.s, lane);
     if (!this.offJunction(e, car.s, 8) || !this.free(smp.x, smp.z, 12, 1.0)) { forgetHazards(v.mesh); return null; }
@@ -299,7 +303,7 @@ export class Traffic {
     const fx = Math.sin(car.h), fz = -Math.cos(car.h);
     let target = car.cruise;
     car.rebelT = (car.rebelT || 0) - dt;
-    if (car.rebelT <= 0) { car.rebelT = 15 + this.rnd() * 20; car.rebel = P === 'hurry' ? this.rnd() < 0.5 : P === 'taxi' ? this.rnd() < 0.35 : false; }
+    if (car.rebelT <= 0) { car.rebelT = 15 + this.rnd() * 20; car.rebel = car.police ? true : P === 'hurry' ? this.rnd() < 0.5 : P === 'taxi' ? this.rnd() < 0.35 : false; }
 
     // taxi: si ferma a caso a lato strada con le 4 frecce
     if (P === 'taxi') {
@@ -384,7 +388,9 @@ export class Traffic {
     if (car.waitT > 40 && Math.hypot(car.x - this.px, car.z - this.pz) > 120) { car.state = 'dead'; car.timer = 10; }
     const acc = target > car.speed ? (P === 'hurry' ? 5 : 3) : 8;
     car.speed += Math.max(-acc * dt, Math.min(acc * dt, target - car.speed));
-    this.advance(car, dt, P === 'taxi' && car.rebel);
+    // le volanti tagliano la strada: prendono anche i sensi unici e vanno sempre a tutta
+    if (car.police) { car.speed = Math.max(car.speed, Math.min(car.cruise, car.speed + 6 * dt) * (gap < 6 ? 0.5 : 1)); }
+    this.advance(car, dt, (P === 'taxi' && car.rebel) || car.police);
   }
   ride(r, dt, others) {
     r.crossIn -= dt;
@@ -430,7 +436,7 @@ export class Traffic {
         const cls = this.graph.cls(o.e), w = LANE_WIDTH[cls] || 7;
         const oneway = this.graph.flags(o.e) & F_ONEWAY;
         o.lane = oneway ? Math.sign(o.lane || 0) * Math.min(Math.abs(o.lane), w * 0.2) : -(w * 0.25);
-        o.cruise = (CRUISE[cls] || 9) * (0.8 + this.rnd() * 0.35);
+        o.cruise = o.police ? Math.min(36, (CRUISE[cls] || 9) * 2.6) : (CRUISE[cls] || 9) * (0.8 + this.rnd() * 0.35);
       }
     }
     const s = this.sample(o.e, o.dir, Math.min(o.s, L), o.lane + (o.shift || 0));

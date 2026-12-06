@@ -165,6 +165,25 @@ const hazardMeshes = new Set();
 export function blinkHazards(t) {
   const on = Math.floor(t * 2.4) % 2 === 0;
   for (const m of hazardMeshes) m.material = on ? hazardOn : hazardOff;
+  // lampeggianti delle volanti: rosso e blu alternati, veloci
+  const ph = Math.floor(t * 7) % 2 === 0;
+  sirenA.color.setHex(ph ? 0xff2a2a : 0x2a1010); sirenB.color.setHex(ph ? 0x10142a : 0x2a5cff);
+  haloMat.color.setHex(ph ? 0xff3a3a : 0x3a5cff);
+}
+const sirenA = new THREE.MeshBasicMaterial({ color: 0xff2a2a }), sirenB = new THREE.MeshBasicMaterial({ color: 0x2a5cff });
+const haloMat = new THREE.MeshBasicMaterial({ color: 0x6a7cff, transparent: true, opacity: 0.22, depthWrite: false });
+// volante delle forze dell'ordine (modello originale, senza scritte né stemmi): blu scuro con fascia bianca e barra di lampeggianti
+export function makePoliceCar() {
+  const g = makeCar(0x16315e, { length: 4.6, width: 1.9 });
+  const R = g.userData.roof, H = g.userData.hood;
+  for (const s of [-1, 1]) g.add(box(0.02, 0.22, 4.6 * 0.96, lambert(0xf2f2f2), s * 0.96, H - 0.18, 0));
+  g.add(box(1.5, 0.08, 0.4, darkMat, 0, R + 0.02, 0.25));
+  const a = box(0.7, 0.24, 0.36, sirenA, -0.37, R + 0.17, 0.25), b = box(0.7, 0.24, 0.36, sirenB, 0.37, R + 0.17, 0.25);
+  a.castShadow = b.castShadow = false; g.add(a, b);
+  // luce che illumina la strada intorno (alone a terra, rosso/blu)
+  const halo = new THREE.Mesh(new THREE.CircleGeometry(4, 16), haloMat);
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.13; g.add(halo); g.userData.halo = halo;
+  return g;
 }
 export function forgetHazards(group) { group.traverse((o) => hazardMeshes.delete(o)); }
 // 4 frecce su un veicolo qualsiasi (visible=false: spente finché non servono)
