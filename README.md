@@ -73,6 +73,7 @@ npm run preview
 | Spazio | freno a mano e **drift** (in auto e in moto), **spara** (a piedi) |
 | Shift | scatto (a piedi) |
 | R | rimettiti in strada (costa 1,2 s) |
+| G | scendi dal mezzo e prosegui a piedi (perdi questo mezzo e i successivi) |
 | M | mappa della città |
 | Invio | in Esplora, sul segnaposto: inizia la gara |
 | C | cambia camera (dietro, alta, dall'alto) |
@@ -90,6 +91,7 @@ Funziona con i controller Xbox, PlayStation e quelli generici che il browser ric
 | A (✕) o RB (R1) | freno a mano e **drift**, **spara** (a piedi) |
 | X (□) o click della levetta | scatto (a piedi) |
 | LB (L1) | rimettiti in strada |
+| B (○) | scendi dal mezzo e prosegui a piedi |
 | Y (△) | cambia camera; in Esplora, sul segnaposto: inizia la gara |
 | View / Back (Share) | mappa della città |
 | Start / Menu (Options) | pausa |
@@ -98,7 +100,7 @@ Nei menu la croce o la levetta spostano la selezione (bordo giallo), A conferma,
 
 ### Telefono e tablet
 
-Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIFT** (a piedi diventa ✹ e spara). In alto a destra ci sono pausa, mappa, camera e ↺ rimettiti in strada. In Esplora, vicino a un segnaposto, compare il pulsante «▶ Gara». Velocità, vita e mezzi rimasti stanno in alto a sinistra, così i pollici non li coprono. Se colleghi un controller, i pulsanti a schermo spariscono.
+Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIFT** (a piedi diventa ✹ e spara). In alto a destra ci sono pausa, mappa, camera, ↺ rimettiti in strada e 🚶 scendi dal mezzo. In Esplora, vicino a un segnaposto, compare il pulsante «▶ Gara». Velocità, vita e mezzi rimasti stanno in alto a sinistra, così i pollici non li coprono. Se colleghi un controller, i pulsanti a schermo spariscono.
 
 ## Regole
 
@@ -113,6 +115,7 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - **Effetti sulla strada**: segni delle gomme, fumo sull'asfalto, polvere su sterrato ed erba, schizzi nell'acqua, luci dei freni, camera che si allarga con la velocità e col turbo.
 - **Insidie dell'asfalto**: buche (sobbalzo, rallentano e danneggiano, soprattutto i mezzi leggeri), pozzanghere (si scivola) e tombini (piccolo sobbalzo), sparse a caso lungo le strade.
 - In auto e in moto non si spara: la pistola si usa solo a piedi.
+- **Scendi dal mezzo** (G, B sul controller, 🚶 sul telefono): lasci il mezzo dove sei e prosegui a piedi, per tagliare tra palazzi e cancellate. Perdi quel mezzo e tutti i successivi della catena: per guidare di nuovo cerca un selettore di veicolo.
 
 ## Mappa: come è stata importata
 

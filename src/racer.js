@@ -84,6 +84,27 @@ export class Racer {
     this.events.push({ type: 'wreck', from: old, to: this.mode });
   }
 
+  // abbandona il mezzo: scende e prosegue a piedi, perdendo questo mezzo e i successivi della catena
+  abandon() {
+    if (this.mode === 'foot' || this.finished) return false;
+    const old = this.mode;
+    // il mezzo resta lì, fermo (le moto e i leggeri cadono su un fianco)
+    const w = this.mesh; this.mesh = null;
+    w.visible = true; w.position.y = 0;
+    w.traverse((o) => { if (o !== w && (o.userData.legs || o === w.userData.rider)) o.visible = false; });
+    if (old !== 'car') { w.rotation.z = Math.PI / 2 * 0.92; w.position.y = 0.3; }
+    this.world.dynamic.push({ x: this.x, z: this.z, r: old === 'car' ? 1.9 : 0.7, mesh: w, t: 0 });
+    this.chain = [...this.chain.slice(0, this.chainIdx + 1), 'foot'];
+    this.chainIdx++;
+    const rx = Math.cos(this.h), rz = Math.sin(this.h);
+    this.x += rx * (old === 'car' ? 2.2 : 1.2); this.z += rz * (old === 'car' ? 2.2 : 1.2);
+    this.vx *= 0.3; this.vz *= 0.3;
+    this.setMode('foot');
+    this.invuln = 1;
+    this.events.push({ type: 'abandon', from: old });
+    return true;
+  }
+
   // ---- fisica ----
   update(dt) {
     const p = this.prof, c = this.ctrl;

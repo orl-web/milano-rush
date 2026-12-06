@@ -217,6 +217,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && (S.phase === 'race' || S.phase === 'countdown' || S.phase === 'paused')) togglePause(S.phase !== 'paused');
   if (e.code === 'KeyC') S.camMode = (S.camMode + 1) % 3;
   if (e.code === 'KeyR' && S.phase === 'race') resetPlayer();
+  if (e.code === 'KeyG' && S.phase === 'race') abandonVehicle();
   if (e.code === 'Enter' || e.code === 'KeyE') startMarkerRace();
   if (e.code === 'KeyM' && (S.phase === 'race' || S.phase === 'paused' || S.phase === 'menu')) toggleMap(!S.mapOpen);
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -230,6 +231,7 @@ const touchAct = {
   map: () => { if (S.phase === 'race' || S.phase === 'paused') toggleMap(!S.mapOpen); },
   cam: () => { S.camMode = (S.camMode + 1) % 3; },
   reset: () => { if (S.phase === 'race') resetPlayer(); },
+  abandon: () => { if (S.phase === 'race') abandonVehicle(); },
   go: () => startMarkerRace(),
 };
 for (const b of document.querySelectorAll('#touch [data-a]')) b.addEventListener('pointerdown', (e) => { e.preventDefault(); touchAct[b.dataset.a](); });
@@ -263,8 +265,8 @@ gp.onActive = (on) => { document.body.classList.toggle('gp', on); updateKeyHint(
 function toastAny(msg) { if (S.phase === 'race' || S.phase === 'countdown') toast(msg, 2.5); else { const n = $('gp-note'); n.textContent = msg; n.classList.add('show'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('show'), 2500); } }
 function updateKeyHint() {
   $('keys').textContent = gp.active
-    ? 'RT gas · LT freno · levetta sterzo · A freno a mano e drift / spara · X scatto · LB rimettiti in strada · Y camera (inizia gara in Esplora) · View mappa · Start pausa'
-    : 'W/↑ gas · S/↓ freno · A D sterzo · Spazio freno a mano e drift (tienilo in curva, poi gas: turbo!) / spara · Shift scatto · R rimettiti in strada · M mappa · Invio inizia gara (Esplora) · C camera · Esc pausa';
+    ? 'RT gas · LT freno · levetta sterzo · A freno a mano e drift / spara · X scatto · LB rimettiti in strada · B scendi dal mezzo · Y camera (inizia gara in Esplora) · View mappa · Start pausa'
+    : 'W/↑ gas · S/↓ freno · A D sterzo · Spazio freno a mano e drift (tienilo in curva, poi gas: turbo!) / spara · Shift scatto · R rimettiti in strada · G scendi dal mezzo · M mappa · Invio inizia gara (Esplora) · C camera · Esc pausa';
 }
 function pollPads(dt) {
   gp.poll(dt);
@@ -279,6 +281,7 @@ function pollPads(dt) {
   if (inGame && !S.mapOpen) {
     if (gp.hit(PB.Y)) { if (S.free && S.nearMarker) startMarkerRace(); else S.camMode = (S.camMode + 1) % 3; }
     if (gp.hit(PB.LB) && S.phase === 'race') resetPlayer();
+    if (gp.hit(PB.B) && S.phase === 'race') abandonVehicle();
     return;
   }
   menuNav(gp, (id) => {
@@ -299,6 +302,11 @@ function readPlayerInput(p) {
   c.sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || !!touch.gas || g.sprint;
   c.handbrake = p.mode !== 'foot' && (space || g.handbrake);
   c.fire = p.mode === 'foot' && (space || keys.has('KeyF') || g.handbrake);
+}
+// scendi dal mezzo e prosegui a piedi (perdi questo mezzo e i successivi)
+function abandonVehicle() {
+  const p = S.player;
+  if (p && p.abandon()) { toast('Sei sceso: prosegui a piedi. Trova un selettore per un nuovo mezzo', 2.8); updateChainHud(); }
 }
 function resetPlayer() {
   const p = S.player;
@@ -676,7 +684,7 @@ function tick(dt, now) {
     }
     const racing = S.phase === 'race' || S.phase === 'finished';
     if (S.phase === 'race') { S.time += dt; readPlayerInput(p); }
-    if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').textContent = p.mode === 'foot' ? '✹' : 'DRIFT'; $('t-fire').style.fontSize = p.mode === 'foot' ? '28px' : ''; }
+    if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').textContent = p.mode === 'foot' ? '✹' : 'DRIFT'; $('t-fire').style.fontSize = p.mode === 'foot' ? '28px' : ''; $('t-abandon').style.visibility = p.mode === 'foot' ? 'hidden' : ''; }
     else if (S.phase === 'countdown') { p.ctrl.throttle = p.ctrl.brake = p.ctrl.steer = 0; }
     if (S.phase === 'finished' && !p.finished) p.ctrl.throttle = 0;
     const all = bodies();
@@ -698,6 +706,7 @@ function tick(dt, now) {
           driftMsg(['', 'TURBO ⚡', 'SUPER TURBO ⚡⚡', 'ULTRA TURBO ⚡⚡⚡'][ev.tier], ev.tier);
           gp.rumble(0.2 * ev.tier, 0.5, 150 + 100 * ev.tier);
         }
+        if (ev.type === 'abandon') spark(r.x, r.z, 6, 0xcccccc);
         if (ev.type === 'driftfail' && r === p) driftMsg('Drift perso!', 0);
         if (ev.type === 'crash' && r === p) gp.rumble(Math.min(1, ev.impact / 25), Math.min(1, ev.impact / 18), 180);
         if (ev.type === 'wreck') {
