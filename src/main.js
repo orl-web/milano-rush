@@ -447,6 +447,7 @@ function standings() {
     Math.hypot(a.x - S.finish.x, a.z - S.finish.z) - Math.hypot(b.x - S.finish.x, b.z - S.finish.z)));
 }
 const camF = new THREE.Vector3();
+let arrowAng = null;
 function updateHud(dt) {
   const p = S.player;
   // in gara la bussola punta al traguardo, in Esplora alla partenza di gara più vicina
@@ -459,7 +460,13 @@ function updateHud(dt) {
   const bearing = Math.atan2(dx, -dz);
   camera.getWorldDirection(camF);
   const camYaw = Math.atan2(camF.x, -camF.z);
-  $('compass-arrow').style.transform = `rotate(${bearing - camYaw}rad)`;
+  // rotazione smorzata: la freccia segue il bersaglio senza girare a scatti
+  const want = bearing - camYaw;
+  if (arrowAng === null) arrowAng = want;
+  let diff = Math.atan2(Math.sin(want - arrowAng), Math.cos(want - arrowAng));
+  if (Math.abs(diff) < 0.03) diff = 0; // piccola zona morta contro il tremolio
+  arrowAng += diff * Math.min(1, dt * 6);
+  $('compass-arrow').style.transform = `rotate(${arrowAng}rad)`;
   $('compass-arrow').style.color = d < 300 ? '#ffd166' : '#38e07b';
   $('time').textContent = fmt(S.time);
   if (S.free) $('pos').textContent = `🗺️ ${(cityMap ? cityMap.discovered() * 100 : 0).toFixed(1)}%`;

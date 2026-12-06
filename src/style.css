@@ -105,7 +105,9 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 #surf.mid { color: #ffd166; }
 #surf.bad { color: #ff6b6b; }
 #compass { padding: 8px 22px 10px; }
-#compass-arrow { font-size: 46px; }
+#compass-arrow { font-size: 0; width: 44px; height: 58px; margin: 0 auto 2px; will-change: transform; filter: drop-shadow(0 2px 3px rgba(0,0,0,.5)); }
+#compass-arrow svg { width: 100%; height: 100%; display: block; }
+@media (max-width: 640px) { #compass-arrow { width: 34px; height: 44px; } }
 @media (max-width: 640px) { #citymap { height: 220px; } }
 #hp-col #hp-wrap { flex: none; width: 200px; height: 14px; }
 @media (max-width: 640px) { #hp-col #hp-wrap { width: 90px; } }
