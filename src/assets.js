@@ -11,23 +11,28 @@ function wheel(r, w) {
 }
 
 // Il davanti dei modelli è verso -Z.
+const CB = 0.3, CAR_H = 0.8; // altezza del fondo della carrozzeria e riduzione dell'altezza della carrozzeria
 export function makeCar(color, opts = {}) {
   const g = new THREE.Group();
   const body = lambert(color);
-  const L = opts.length || 4.4, W = opts.width || 1.9, H = opts.height || 0.75;
-  g.add(box(W, H, L, body, 0, 0.55 + H / 2, 0));
+  // proporzioni reali: un'auto è alta circa 1,5 m (più bassa di una persona), un furgone circa 2,3 m
+  const L = opts.length || 4.4, W = opts.width || 1.9, H = (opts.height || 0.75) * CAR_H;
+  const cabH = opts.van ? 1.0 : 0.5, R = CB + H + cabH + 0.06;
+  g.add(box(W, H, L, body, 0, CB + H / 2, 0));
   const cabinL = L * (opts.van ? 0.8 : 0.48);
-  g.add(box(W * 0.86, opts.van ? 1.25 : 0.62, cabinL, glassMat, 0, 0.55 + H + (opts.van ? 0.62 : 0.31), opts.van ? 0.2 : 0.25));
-  g.add(box(W * 0.88, 0.08, cabinL * 0.95, body, 0, 0.55 + H + (opts.van ? 1.27 : 0.64), opts.van ? 0.2 : 0.25));
-  if (opts.stripe) g.add(box(0.35, 0.02, L * 1.001, lambert(opts.stripe), 0, 0.56 + H, 0));
-  g.add(box(0.35, 0.16, 0.06, lightMat, -W * 0.32, 0.8, -L / 2));
-  g.add(box(0.35, 0.16, 0.06, lightMat, W * 0.32, 0.8, -L / 2));
-  g.add(box(0.35, 0.14, 0.06, tailMat, -W * 0.32, 0.85, L / 2));
-  g.add(box(0.35, 0.14, 0.06, tailMat, W * 0.32, 0.85, L / 2));
-  if (opts.taxi) g.add(box(0.5, 0.18, 0.25, lambert(0xffffff, { emissive: 0x666666 }), 0, 0.55 + H + 0.75, 0.25));
+  g.add(box(W * 0.86, cabH, cabinL, glassMat, 0, CB + H + cabH / 2, opts.van ? 0.2 : 0.25));
+  g.add(box(W * 0.88, 0.08, cabinL * 0.95, body, 0, CB + H + cabH + 0.02, opts.van ? 0.2 : 0.25));
+  if (opts.stripe) g.add(box(0.35, 0.02, L * 1.001, lambert(opts.stripe), 0, CB + H + 0.01, 0));
+  const ly = CB + H * 0.55;
+  g.add(box(0.35, 0.14, 0.06, lightMat, -W * 0.32, ly, -L / 2));
+  g.add(box(0.35, 0.14, 0.06, lightMat, W * 0.32, ly, -L / 2));
+  g.add(box(0.35, 0.12, 0.06, tailMat, -W * 0.32, ly + 0.04, L / 2));
+  g.add(box(0.35, 0.12, 0.06, tailMat, W * 0.32, ly + 0.04, L / 2));
+  if (opts.taxi) g.add(box(0.5, 0.18, 0.25, lambert(0xffffff, { emissive: 0x666666 }), 0, R + 0.09, 0.25));
+  g.userData.roof = R; g.userData.hood = CB + H;
   const wheels = [];
   for (const [x, z] of [[-W / 2, -L * 0.32], [W / 2, -L * 0.32], [-W / 2, L * 0.32], [W / 2, L * 0.32]]) {
-    const wl = wheel(0.36, 0.28); wl.position.set(x, 0.36, z); g.add(wl); wheels.push(wl);
+    const wl = wheel(0.33, 0.26); wl.position.set(x, 0.33, z); g.add(wl); wheels.push(wl);
   }
   g.userData.wheels = wheels;
   return g;
@@ -166,7 +171,7 @@ export function forgetHazards(group) { group.traverse((o) => hazardMeshes.delete
 export function addHazards(g, L, W, visible = true) {
   const out = [];
   for (const [x, z] of [[-W / 2, -L / 2], [W / 2, -L / 2], [-W / 2, L / 2], [W / 2, L / 2]]) {
-    const l = box(0.22, 0.14, 0.12, hazardOn, x * 0.92, 0.95, z * 1.005); l.castShadow = false; l.visible = visible; g.add(l); hazardMeshes.add(l); out.push(l);
+    const l = box(0.22, 0.14, 0.12, hazardOn, x * 0.92, 0.72, z * 1.005); l.castShadow = false; l.visible = visible; g.add(l); hazardMeshes.add(l); out.push(l);
   }
   return out;
 }
@@ -177,7 +182,7 @@ export function makeDoubleParked(seed) {
   const L = van ? 5.4 : 4.2, W = van ? 2.05 : 1.9;
   addHazards(g, L, W, true);
   if (van) { // portellone aperto e pacchi
-    const door = box(W * 0.9, 1.4, 0.06, lambert(0xdddddd), 0, 1.8, L / 2 + 0.7); door.rotation.x = -1.2; g.add(door);
+    const door = box(W * 0.9, 1.3, 0.06, lambert(0xdddddd), 0, 1.6, L / 2 + 0.65); door.rotation.x = -1.2; g.add(door);
     for (let i = 0; i < 3; i++) g.add(box(0.5, 0.4, 0.5, lambert(0xb08a5a), (i - 1) * 0.6, 0.2, L / 2 + 0.9 + (i % 2) * 0.3));
   }
   return { mesh: g, length: L, width: W };
@@ -328,29 +333,29 @@ export function makeVehicleMesh(mode, desc = {}, color) {
   const k = desc.kind || mode;
   if (k === 'car') {
     const g = makeCar(color, { length: desc.length, width: desc.width, height: desc.height, van: desc.van, stripe: desc.stripe || desc.sport ? 0xffffff : undefined });
-    const L = desc.length || 4.4, W = desc.width || 1.9, H = desc.height || 0.75;
+    const L = desc.length || 4.4, W = desc.width || 1.9, H = (desc.height || 0.75) * CAR_H, R = g.userData.roof;
     if (desc.suv) { // assetto rialzato, barre sul tetto, paraurti
       g.children.forEach((c) => { if (!(g.userData.wheels || []).includes(c)) c.position.y += 0.25; });
       g.userData.wheels.forEach((w) => w.scale.set(1.25, 1.25, 1.25));
-      for (const s of [-1, 1]) g.add(box(0.06, 0.06, L * 0.5, darkMat, s * W * 0.35, 0.55 + H + 1.0, 0.2));
-      g.add(box(W * 0.95, 0.25, 0.2, darkMat, 0, 0.75, -L / 2 - 0.05));
+      for (const s of [-1, 1]) g.add(box(0.06, 0.06, L * 0.5, darkMat, s * W * 0.35, R + 0.32, 0.2));
+      g.add(box(W * 0.95, 0.25, 0.2, darkMat, 0, 0.6, -L / 2 - 0.05));
     }
     if (desc.sport) { // alettone e prese d'aria
-      g.add(box(W * 0.9, 0.06, 0.4, darkMat, 0, 0.55 + H + 0.45, L / 2 - 0.25));
-      for (const s of [-1, 1]) g.add(box(0.06, 0.4, 0.06, darkMat, s * W * 0.35, 0.55 + H + 0.22, L / 2 - 0.25));
-      g.add(box(W * 0.5, 0.05, 0.6, darkMat, 0, 0.56 + H, -L * 0.3));
+      g.add(box(W * 0.9, 0.06, 0.4, darkMat, 0, CB + H + 0.45, L / 2 - 0.25));
+      for (const s of [-1, 1]) g.add(box(0.06, 0.4, 0.06, darkMat, s * W * 0.35, CB + H + 0.22, L / 2 - 0.25));
+      g.add(box(W * 0.5, 0.05, 0.6, darkMat, 0, CB + H + 0.01, -L * 0.3));
     }
     if (desc.muscle) { // presa d'aria sul cofano, doppia striscia, scarichi
-      g.add(box(W * 0.35, 0.16, 0.8, darkMat, 0, 0.62 + H, -L * 0.28));
-      for (const s of [-1, 1]) g.add(box(0.18, 0.02, L * 1.002, lambert(0x111111), s * 0.2, 0.565 + H, 0));
+      g.add(box(W * 0.35, 0.16, 0.8, darkMat, 0, CB + H + 0.07, -L * 0.28));
+      for (const s of [-1, 1]) g.add(box(0.18, 0.02, L * 1.002, lambert(0x111111), s * 0.2, CB + H + 0.015, 0));
       for (const s of [-1, 1]) { const ex = wheel(0.07, 0.3); ex.rotation.set(Math.PI / 2, 0, 0); ex.position.set(s * W * 0.3, 0.5, L / 2 + 0.05); g.add(ex); }
     }
     if (desc.rally) { // barra di fari sul tetto, paraspruzzi, numero di gara
-      for (let i = 0; i < 4; i++) g.add(box(0.22, 0.16, 0.1, lightMat, (i - 1.5) * 0.3, 0.55 + H + 0.78, -0.25));
-      g.add(box(1.3, 0.05, 0.12, darkMat, 0, 0.55 + H + 0.69, -0.25));
+      for (let i = 0; i < 4; i++) g.add(box(0.22, 0.16, 0.1, lightMat, (i - 1.5) * 0.3, R + 0.1, -0.25));
+      g.add(box(1.3, 0.05, 0.12, darkMat, 0, R + 0.01, -0.25));
       for (const s of [-1, 1]) g.add(box(0.35, 0.3, 0.03, darkMat, s * W * 0.4, 0.35, L * 0.42));
-      for (const s of [-1, 1]) g.add(box(0.02, 0.45, 0.7, lambert(0xffffff), s * (W / 2 + 0.01), 0.55 + H / 2, 0));
-      g.add(box(W * 0.2, 0.25, 0.25, darkMat, 0, 0.6 + H + 0.75, L * 0.45 - 0.2));
+      for (const s of [-1, 1]) g.add(box(0.02, 0.45, 0.7, lambert(0xffffff), s * (W / 2 + 0.01), CB + H / 2, 0));
+      g.add(box(W * 0.2, 0.25, 0.25, darkMat, 0, R + 0.12, L * 0.45 - 0.2));
     }
     if (desc.micro) { g.children.forEach((c) => { if (c.material === glassMat) c.scale.y = 1.35; }); }
     // luci dei freni per mezzo (materiale proprio, si accendono frenando)

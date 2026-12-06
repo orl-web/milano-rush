@@ -6,7 +6,7 @@ Funziona nel browser su computer, telefono e tablet (Chrome, Edge, Safari, Firef
 
 Corse nelle strade vere di Milano, ricostruite da OpenStreetMap. Niente checkpoint: c'è solo una freccia con la distanza dal traguardo. La strada la scegli tu, il traffico fa il resto. Quando il tuo mezzo si distrugge passi al successivo (auto → moto → onewheel → a piedi). A piedi puoi tagliare per parchi e vialetti, scavalcare muri, recinzioni e auto ferme, e sparare agli avversari.
 
-Il traffico ha tre caratteri: circa 8 auto su 10 rispettano le regole (si fermano al rosso, danno la precedenza ai pedoni, rallentano agli incroci e si fermano se arrivano da una strada minore); i taxi seguono poche regole, sorpassano in contromano e si fermano a caso con le 4 frecce; chi ha fretta va al doppio della velocità, sorpassa in contromano e a volte passa col rosso. Sui marciapiedi camminano i pedoni (alcuni corrono) che attraversano ogni tanto. Ci sono circa 20 **selettori di veicolo** intorno a te: negli incroci delle strade principali, all'imbocco di vialetti e zone pedonali e lungo la strada verso il traguardo. Se sei a piedi ci passi sopra e ricevi un mezzo a caso (auto, moto o onewheel). Sulla mappa sono i pallini azzurri.
+Il traffico ha tre caratteri: circa 8 auto su 10 rispettano le regole (si fermano al rosso, danno la precedenza ai pedoni, rallentano agli incroci e si fermano se arrivano da una strada minore); i taxi seguono poche regole, sorpassano in contromano e si fermano a caso con le 4 frecce; chi ha fretta va al doppio della velocità, sorpassa in contromano e a volte passa col rosso. Lungo molte strade ci sono file di auto parcheggiate a cavallo del marciapiede: in auto ci sbatti, a piedi le scavalchi. Sui marciapiedi camminano i pedoni (alcuni corrono) che attraversano ogni tanto. Ci sono circa 20 **selettori di veicolo** intorno a te: negli incroci delle strade principali, all'imbocco di vialetti e zone pedonali e lungo la strada verso il traguardo. Se sei a piedi ci passi sopra e ricevi un mezzo a caso (auto, moto o onewheel). Sulla mappa sono i pallini azzurri.
 
 In città trovi anche semafori reali (presi da OpenStreetMap), tram articolati sui binari veri, auto e furgoni in doppia fila con le 4 frecce e rider delivery in bici che vanno anche contromano e attraversano all'improvviso. Il fondo stradale (asfalto, lastre, pavé, sterrato) e i danni presi cambiano la guida. La mappa della città (tasto M) mostra le gare sbloccate; il resto è coperto dalla nebbia finché non lo esplori.
 
@@ -156,6 +156,7 @@ Attribuzione obbligatoria (licenza ODbL): «© contributori di OpenStreetMap». 
 | `src/trams.js` | tram articolati sui binari |
 | `src/citymap.js` | mappa con nebbia, gare sbloccate, salvataggi |
 | `src/pads.js` | selettori di veicolo agli incroci |
+| `src/parking.js` | file di auto parcheggiate a bordo strada |
 | `src/roadworks.js` | cantieri, strade chiuse e deviazioni |
 | `src/progression.js` | modelli, potenziamenti, monete, livelli, traguardi |
 | `src/garage.js` | schermate Garage e Traguardi |

@@ -11,6 +11,7 @@ import { CityMap, Progress } from './citymap.js';
 import { VehiclePads } from './pads.js';
 import { makeFinishBeacon, makeBullet, makeSpark, blinkHazards, makeStartMarker } from './assets.js';
 import { RoadWorks } from './roadworks.js';
+import { ParkedRows } from './parking.js';
 import { RoadFx } from './effects.js';
 import { Pads, B as PB, menuNav } from './gamepad.js';
 import { setupApp } from './app.js';
@@ -57,6 +58,7 @@ const trams = new Trams(scene, tramGraph, signals);
 const pads = new VehiclePads(scene, graph);
 const roadworks = new RoadWorks(scene, world, graph);
 const roadFx = new RoadFx(scene, graph);
+const parking = new ParkedRows(scene, world, graph);
 const progress = new Progress();
 const career = new Career(progress);
 let cityMap = null;
@@ -138,6 +140,7 @@ function clearRace() {
   for (const s of S.sparks) scene.remove(s.mesh);
   for (const d of world.dynamic) scene.remove(d.mesh);
   world.dynamic = []; S.racers = []; S.bullets = []; S.sparks = [];
+  parking.clear();
   traffic.clear(); trams.clear(); pads.clear(); roadworks.clear(); signals.clearVisuals();
   for (const m of S.markers) scene.remove(m.mesh);
   S.markers = []; S.nearMarker = null;
@@ -193,6 +196,7 @@ async function startRace() {
     S.racers.push(r);
   }
   S.player = S.racers[0];
+  parking.start(sx, sz, (Math.random() * 1e9) | 0);
   traffic.seed = (Math.random() * 1e9) | 0;
   traffic.fill(sx, sz);
   for (let i = 0; i < 3; i++) trams.spawn(sx, sz, 120, 500);
@@ -641,6 +645,7 @@ async function startFree() {
   S.run = { stuns: 0, pads: 0, knocks: 0, km: 0, drifts: 0, potholes: 0 };
   r.place(near.x, near.z, h); world.collide(r, r.mode); r.syncMesh(0);
   S.racers = [r]; S.player = r;
+  parking.start(near.x, near.z, (Math.random() * 1e9) | 0);
   traffic.seed = (Math.random() * 1e9) | 0; traffic.fill(near.x, near.z);
   for (let i = 0; i < 3; i++) trams.spawn(near.x, near.z, 120, 500);
   pads.seed = (Math.random() * 1e9) | 0; pads.fill(near.x, near.z, [{ x: near.x, z: near.z }]);
@@ -733,6 +738,7 @@ function tick(dt, now) {
     signals.update(dt, p.x, p.z);
     roadworks.update(p.x, p.z, S.free);
     if (S.free) updateMarkers(dt);
+    parking.update(dt, p.x, p.z);
     traffic.update(dt, p.x, p.z, all);
     trams.update(dt, p.x, p.z, all);
     if (racing) pads.update(dt, p.x, p.z, S.racers, (r, mode) => {
@@ -777,7 +783,7 @@ requestAnimationFrame(frame);
 
 // accesso per il debug dalla console: __game.step(n) avanza n fotogrammi da 1/60 s anche a schermo nascosto
 window.__game = {
-  S, world, graph, traffic, trams, signals, pads, progress, career, camera, keys, roadFx, gp,
+  S, world, graph, traffic, trams, parking, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
   step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderer.render(scene, camera); },
 };
