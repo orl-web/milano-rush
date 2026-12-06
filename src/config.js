@@ -57,7 +57,7 @@ export const SURFACES = {
   water: { name: 'Acqua!', grip: 0.3, turn: 0.5, speed: 1 },
 };
 
-export const WEAPON = { fireRate: 5, speed: 120, range: 80, damage: 9, stun: 1.4, aimCone: 0.42 };
+export const WEAPON = { fireRate: 5, speed: 120, range: 80, damage: 9, hitsToWreck: { car: 8, moto: 4, onewheel: 3 }, stun: 1.4, aimCone: 0.42 };
 
 export const RACER_COLORS = [0xe63946, 0x1d8cf8, 0xf4a300, 0x2bb673, 0x9b5de5, 0xff6fb5];
 export const RACER_NAMES = ['Tu', 'Ghisa', 'Brera', 'Lambrate', 'Isola', 'Barona'];

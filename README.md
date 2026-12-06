@@ -114,7 +114,7 @@ Compaiono i pulsanti a schermo: ◀ ▶ per sterzare, ▲ gas, ▼ freno, **DRIF
 - **Drift**: in curva tieni premuto Spazio con il gas, poi lascialo e dosa lo sterzo per restare di traverso. Più dura il drift, più forte è il turbo quando finisce (azzurro, arancione, viola). Se sbatti durante il drift perdi la carica.
 - **Effetti sulla strada**: segni delle gomme, fumo sull'asfalto, polvere su sterrato ed erba, schizzi nell'acqua, luci dei freni, camera che si allarga con la velocità e col turbo.
 - **Insidie dell'asfalto**: buche (sobbalzo, rallentano e danneggiano, soprattutto i mezzi leggeri), pozzanghere (si scivola) e tombini (piccolo sobbalzo), sparse a caso lungo le strade.
-- In auto e in moto non si spara: la pistola si usa solo a piedi.
+- In auto e in moto non si spara: la pistola si usa solo a piedi. I colpi stordiscono chi è a piedi e danneggiano i mezzi degli avversari: un'auto si rompe dopo circa 8 colpi (i mezzi più robusti qualcuno in più), una moto dopo 4, un mezzo leggero dopo 3. Chi perde il mezzo passa al successivo della catena, e ogni mezzo che distruggi vale 40 monete (al massimo 160 a gara).
 - **Scendi dal mezzo** (G, B sul controller, 🚶 sul telefono): lasci il mezzo dove sei e prosegui a piedi, per tagliare tra palazzi e cancellate. Perdi quel mezzo e tutti i successivi della catena: per guidare di nuovo cerca un selettore di veicolo.
 
 ## Mappa: come è stata importata

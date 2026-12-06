@@ -59,7 +59,7 @@ export const levelFromXp = (xp) => Math.floor(Math.sqrt(xp / 150)) + 1;
 export const xpForLevel = (lv) => 150 * (lv - 1) * (lv - 1);
 
 // ---- ricompense di una gara ----
-export function raceRewards({ pos, total, finished, wrecks, record, startMode, raceIndex, stuns, pads, drifts }) {
+export function raceRewards({ pos, total, finished, wrecks, record, startMode, raceIndex, stuns, pads, drifts, shotWrecks }) {
   const lines = [];
   if (!finished) { lines.push(['Gara non finita', 20]); return lines; }
   const base = [320, 190, 110][pos - 1] ?? 60;
@@ -70,6 +70,7 @@ export function raceRewards({ pos, total, finished, wrecks, record, startMode, r
   if (pos === 1 && wrecks >= 2) lines.push(['Rimonta dal rottame', 90]);
   if (record) lines.push(['Nuovo record', 80]);
   if (stuns) lines.push([`Avversari colpiti ×${stuns}`, Math.min(100, stuns * 10)]);
+  if (shotWrecks) lines.push([`Mezzi avversari distrutti ×${shotWrecks}`, Math.min(160, shotWrecks * 40)]);
   if (drifts) lines.push([`Drift con turbo ×${drifts}`, Math.min(150, drifts * 12)]);
   if (pads) lines.push([`Selettori usati ×${pads}`, pads * 15]);
   return lines;

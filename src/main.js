@@ -338,6 +338,13 @@ function insideBody(o, x, z, pad) {
   for (const off of o.hitOffs || [0]) if (Math.hypot(o.x + fx * off - x, o.z + fz * off - z) < (o.hitR ?? o.radius) + pad) return true;
   return false;
 }
+// danno di un colpo su un mezzo: un'auto si rompe in circa 8 colpi, una moto in 4, un leggero in 3
+// (i mezzi più robusti, come furgoni e SUV, ne reggono qualcuno in più, fino a +60%)
+function bulletDamage(r) {
+  const p = r.prof, base = VEHICLES[r.mode];
+  const hits = WEAPON.hitsToWreck[r.mode] * Math.min(1.6, Math.max(1, p.hp / base.hp));
+  return p.hp / hits / (p.damageTaken || 1) + 0.01;
+}
 function updateBullets(dt) {
   const targets = [...traffic.all, ...trams.bodies];
   for (let i = S.bullets.length - 1; i >= 0; i--) {
@@ -348,8 +355,13 @@ function updateBullets(dt) {
       for (const r of S.racers) {
         if (r === b.owner || r.finished) continue;
         if (insideBody(r, b.x, b.z, 0.3)) {
-          r.damage(WEAPON.damage, 'bullet'); spark(b.x, b.z, 4); dead = true;
-          if (b.owner === S.player) { S.run.stuns++; career.add('stuns'); }
+          // a piedi il colpo stordisce; sui mezzi fa danni (servono diversi colpi per un'auto)
+          const wasIdx = r.chainIdx, onFoot = r.mode === 'foot';
+          r.damage(onFoot ? WEAPON.damage : bulletDamage(r), 'bullet'); spark(b.x, b.z, onFoot ? 4 : 6, onFoot ? undefined : 0xffb347); dead = true;
+          if (b.owner === S.player) {
+            S.run.stuns++; career.add('stuns');
+            if (r.chainIdx > wasIdx) { S.run.shotWrecks = (S.run.shotWrecks || 0) + 1; toast(`💥 Hai distrutto il mezzo di ${r.name}!`, 2.2); }
+          }
           if (r === S.player) flash();
           break;
         }
@@ -586,7 +598,7 @@ function showResults() {
   // ricompense, esperienza, statistiche e traguardi
   const idx = RACES.findIndex((r) => r.id === S.race.id), me = S.player;
   const record = me.finished && progress.data.best[S.race.id] === me.finishTime;
-  const lines = raceRewards({ pos, total: st.length, finished: me.finished, wrecks: me.wrecks, record, startMode: me.chain.length === 1 && me.chainIdx === 0 && S.startMode === 'foot' ? 'foot' : S.startMode, raceIndex: idx, stuns: S.run.stuns, pads: S.run.pads, drifts: S.run.drifts });
+  const lines = raceRewards({ pos, total: st.length, finished: me.finished, wrecks: me.wrecks, record, startMode: me.chain.length === 1 && me.chainIdx === 0 && S.startMode === 'foot' ? 'foot' : S.startMode, raceIndex: idx, stuns: S.run.stuns, pads: S.run.pads, drifts: S.run.drifts, shotWrecks: S.run.shotWrecks || 0 });
   const tot = lines.reduce((a, l) => a + l[1], 0);
   const lvBefore = career.level;
   career.earn(tot);
