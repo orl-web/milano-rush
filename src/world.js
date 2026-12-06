@@ -138,6 +138,7 @@ export class World {
     for (const b of data.b) {
       const h = b[0], minH = b[1], id = b[2];
       let pts = b.slice(3);
+      if (this.excludeZones && this.excluded(pts)) continue; // al suo posto c'è un monumento
       let A = 0; for (let i = 0, n = pts.length; i < n; i += 2) { const j = (i + 2) % n; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
       if (A < 0) { const r = []; for (let i = pts.length - 2; i >= 0; i -= 2) r.push(pts[i], pts[i + 1]); pts = r; }
       const tall = h > 45;
@@ -409,8 +410,36 @@ export class World {
     body.x += nx * depth; body.z += nz * depth;
     return { nx, nz, depth };
   }
+  // l'edificio (centro dell'impronta) cade in una zona riservata a un monumento?
+  excluded(pts) {
+    let mx = 0, mz = 0; const n = pts.length / 2;
+    for (let i = 0; i < pts.length; i += 2) { mx += pts[i]; mz += pts[i + 1]; }
+    mx /= n; mz /= n;
+    for (const e of this.excludeZones) {
+      const dx = mx - e.x, dz = mz - e.z;
+      if (Math.abs(dx * e.c + dz * e.s) <= e.hw && Math.abs(-dx * e.s + dz * e.c) <= e.hd) return true;
+    }
+    return false;
+  }
+  // ostacoli fissi che non dipendono dai chunk (i monumenti): segmenti [x0,z0,x1,z1] e impronte
+  addStatic(segs, polys) {
+    const ch = this.staticCh || (this.staticCh = { segs: [], cells: new Set() });
+    for (const [x0, z0, x1, z1] of segs) {
+      const idx = ch.segs.length; ch.segs.push([x0, z0, x1, z1, OB_BUILDING, 0]);
+      const a0 = Math.floor(Math.min(x0, x1) / CELL), a1 = Math.floor(Math.max(x0, x1) / CELL);
+      const b0 = Math.floor(Math.min(z0, z1) / CELL), b1 = Math.floor(Math.max(z0, z1) / CELL);
+      for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) { const ck = cellKey(a, b); let l = this.grid.get(ck); if (!l) { l = []; this.grid.set(ck, l); } l.push(ch, idx); }
+    }
+    this.staticFoot = this.staticFoot || [];
+    for (const pts of polys) {
+      let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9;
+      for (let i = 0; i < pts.length; i += 2) { bx0 = Math.min(bx0, pts[i]); bx1 = Math.max(bx1, pts[i]); bz0 = Math.min(bz0, pts[i + 1]); bz1 = Math.max(bz1, pts[i + 1]); }
+      this.staticFoot.push({ pts, bx0, bz0, bx1, bz1 });
+    }
+  }
   // il punto è dentro un edificio?
   insideBuilding(x, z) {
+    if (this.staticFoot) for (const b of this.staticFoot) if (x >= b.bx0 && x <= b.bx1 && z >= b.bz0 && z <= b.bz1 && pointInPoly(x, z, b.pts)) return true;
     // un edificio può stare nel chunk accanto: si guardano anche i vicini
     const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {

@@ -12,6 +12,7 @@ import { VehiclePads } from './pads.js';
 import { makeFinishBeacon, makeBullet, makeSpark, blinkHazards, makeStartMarker } from './assets.js';
 import { RoadWorks } from './roadworks.js';
 import { ParkedRows } from './parking.js';
+import { Landmarks } from './landmarks.js';
 import { updateBreaks, clearBreaks } from './breakfx.js';
 import { Checkpoints } from './checkpoints.js';
 import { RoadFx } from './effects.js';
@@ -61,6 +62,7 @@ const pads = new VehiclePads(scene, graph);
 const roadworks = new RoadWorks(scene, world, graph);
 const roadFx = new RoadFx(scene, graph);
 const parking = new ParkedRows(scene, world, graph);
+const landmarks = new Landmarks(scene, world, graph);
 const checkpoints = new Checkpoints(scene, world, signals);
 const progress = new Progress();
 const career = new Career(progress);
@@ -123,6 +125,7 @@ setupApp(progress);
 (async () => {
   try {
     await Promise.all([graph.load('map/graph.bin'), tramGraph.load('map/tram.bin'), world.init('map/index.json')]);
+    landmarks.init(); // monumenti: prima di costruire i chunk, così al loro posto non compaiono gli edifici generici
     await signals.load('map/signals.json');
     traffic.signals = signals;
     cityMap = new CityMap(graph, progress);
@@ -200,7 +203,7 @@ async function startRace() {
     S.racers.push(r);
   }
   S.player = S.racers[0];
-  parking.start(sx, sz, (Math.random() * 1e9) | 0);
+  parking.start(sx, sz, (Math.random() * 1e9) | 0, [{ x: near.x, z: near.z }]);
   traffic.seed = (Math.random() * 1e9) | 0;
   traffic.fill(sx, sz);
   for (let i = 0; i < 3; i++) trams.spawn(sx, sz, 120, 500);
@@ -801,7 +804,7 @@ requestAnimationFrame(frame);
 
 // accesso per il debug dalla console: __game.step(n) avanza n fotogrammi da 1/60 s anche a schermo nascosto
 window.__game = {
-  S, world, graph, traffic, trams, parking, checkpoints, signals, pads, progress, career, camera, keys, roadFx, gp,
+  S, world, graph, traffic, trams, parking, checkpoints, landmarks, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
   step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderer.render(scene, camera); },
 };

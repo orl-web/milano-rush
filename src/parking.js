@@ -79,7 +79,8 @@ export class ParkedRows {
         const dx = (pts[i * 2 + 2] - pts[i * 2]) / segL, dz = (pts[i * 2 + 3] - pts[i * 2 + 1]) / segL;
         const off = hw + 0.1; // a cavallo del cordolo
         const x = pts[i * 2] + dx * segL * t - dz * off * side, z = pts[i * 2 + 1] + dz * segL * t + dx * off * side;
-        // posto libero da palazzi, muri, alberi e altre strade (non dentro gli incroci)
+        // posto libero da palazzi, muri, alberi e altre strade (non dentro gli incroci), lontano dalla griglia di partenza
+        if (this.keep && this.keep.some((k) => Math.hypot(k.x - x, k.z - z) < 45)) continue;
         if (!this.world.clearSpot(x, z, 1.0)) continue;
         const sf = this.world.surface(x - dz * side * 0.9, z + dx * side * 0.9);
         if (sf.road && sf.cls !== this.graph.cls(e)) continue;
@@ -117,7 +118,12 @@ export class ParkedRows {
     if (this.dirty) this.rebuild();
   }
   // all'inizio di una gara: riempie subito i dintorni
-  start(px, pz, seed) { this.clear(); this.seed = seed || 7; for (let i = 0; i < 10; i++) this.fillAround(px, pz); this.rebuild(); this.t = 1; }
+  // keep: punti (griglia di partenza) intorno ai quali non si parcheggia, entro 45 m
+  start(px, pz, seed, keep = []) {
+    this.clear(); this.seed = seed || 7; this.keep = keep;
+    for (let i = 0; i < 10; i++) this.fillAround(px, pz);
+    this.rebuild(); this.t = 1;
+  }
   rebuild() {
     this.dirty = false;
     const n = this.cars.length;
