@@ -32,9 +32,9 @@ Su strada trovi cantieri: tratti chiusi con barriere, coni, scavo, ruspa e carte
 
 - **Monete e livelli**: ogni gara paga in base alla posizione (le gare più avanzate pagano di più), con bonus se non distruggi mezzi, se vinci partendo a piedi, se rimonti dopo aver perso due mezzi, se fai il record, se colpisci gli avversari, usi i selettori o fai drift con turbo. In Esplora ogni gara scoperta vale 200 monete. Le monete danno anche esperienza: salendo di livello si sbloccano nuovi modelli.
 - **Garage**: per ogni tipo di mezzo puoi scegliere il modello:
-  - auto: Utilitaria, Berlina, Microcar elettrica, SUV, Furgone, Muscle car (la migliore per il drift), Rally (va forte su pavé e sterrato), Sportiva;
-  - moto: Scooter, Naked, Enduro (sterrato, binari e pavé), Chopper (robusta), Supersportiva;
-  - leggeri: Onewheel, Monopattino, Skate elettrico, Bici da città, Cargo bike (robustissima), E-bike.
+  - auto: Utilitaria, Berlina, Microcar elettrica, SUV, Furgone, Muscle car (la migliore per il drift), Rally (va forte su pavé e sterrato), Pick-up (alto e robusto, col cassone), GT elettrica (scatto bruciante, livello 6), Sportiva;
+  - moto: Scooter, Naked, Enduro (sterrato, binari e pavé), Chopper (robusta), Maxi scooter (comodo, col parabrezza), Motard (curve strettissime), Supersportiva;
+  - leggeri: Onewheel, Monopattino, Skate elettrico, Bici da città, Cargo bike (robustissima), Monociclo elettrico, Bici da corsa (velocissima sul liscio, soffre il pavé), E-bike.
   Ognuno ha velocità, ripresa, manovrabilità e resistenza diverse. Ci sono anche 5 potenziamenti per tipo di mezzo (motore, ripresa, freni, assetto, carrozzeria), con 3 livelli ciascuno.
 - **Traguardi**: 21 obiettivi (prima vittoria, vittoria senza graffi, Fenice, Gambe d'oro, Demolitore, Fulmine, Cartografo, Di traverso, Re del traverso, Buche di Milano, Autosalone…) con ricompensa in monete, e una pagina di statistiche.
 - Gli avversari usano modelli e potenziamenti a caso, più forti nelle gare più avanzate.

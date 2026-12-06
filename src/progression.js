@@ -12,6 +12,8 @@ export const MODELS = {
     microcar: { name: 'Microcar elettrica', desc: 'Minuscola e scattante: passa ovunque, ma in rettilineo soffre', price: 500, level: 1, length: 2.7, width: 1.5, maxSpeed: 25, accel: 16, turn: 3.1, hp: 60, mass: 750, mesh: { kind: 'car', length: 2.7, width: 1.5, height: 0.75, micro: true } },
     muscle: { name: 'Muscle car', desc: 'Tanta potenza e poca aderenza: la regina del drift', price: 1800, level: 3, length: 4.8, width: 1.95, maxSpeed: 39, accel: 15.5, turn: 2.35, grip: 5.6, drift: 1.05, hp: 115, mass: 1650, mesh: { kind: 'car', length: 4.8, width: 1.95, height: 0.65, muscle: true } },
     rally: { name: 'Rally', desc: 'Nata per lo sterrato: pavé, erba e parchi non la fermano', price: 2000, level: 3, length: 4.2, width: 1.85, maxSpeed: 36, accel: 15, turn: 2.6, offroad: 0.78, path: 0.78, rough: 0.35, hp: 105, mesh: { kind: 'car', length: 4.2, width: 1.85, height: 0.72, rally: true } },
+    pickup: { name: 'Pick-up', desc: 'Alto e robusto, col cassone: sterrati e marciapiedi non lo spaventano', price: 1600, level: 3, length: 5.0, width: 2.0, maxSpeed: 31, accel: 12, turn: 2.1, hp: 160, mass: 2000, damageTaken: 0.8, offroad: 0.75, path: 0.75, rough: 0.5, mesh: { kind: 'car', length: 5.0, width: 2.0, height: 0.85, pickup: true } },
+    gtelettrica: { name: 'GT elettrica', desc: 'Scatto bruciante e silenziosa, ma pesante sulle buche', price: 3200, level: 6, length: 4.7, width: 2.0, maxSpeed: 43, accel: 21, turn: 2.45, grip: 8.8, hp: 90, mass: 1900, damageTaken: 1.05, rough: 1.2, mesh: { kind: 'car', length: 4.7, width: 2.0, height: 0.6, gt: true } },
     sportiva: { name: 'Sportiva', desc: 'Velocissima, ma fragile e nervosa', price: 2200, level: 4, length: 4.5, width: 1.95, maxSpeed: 42, accel: 17, turn: 2.5, grip: 8.5, hp: 75, mass: 1250, damageTaken: 1.15, mesh: { kind: 'car', length: 4.5, width: 1.95, height: 0.55, sport: true } },
   },
   moto: {
@@ -19,6 +21,8 @@ export const MODELS = {
     naked: { name: 'Naked', desc: 'La moto da città per eccellenza', price: 0, level: 1, mesh: { kind: 'moto' } },
     enduro: { name: 'Enduro', desc: 'Salta marciapiedi e sterrati, non teme binari e pavé', price: 1100, level: 2, maxSpeed: 32, accel: 15, turn: 3.2, hp: 50, offroad: 0.92, path: 0.95, rough: 0.3, rails: 0.9, mesh: { kind: 'moto', enduro: true } },
     chopper: { name: 'Chopper', desc: 'Pesante e robusta: lenta in curva ma regge gli urti', price: 1500, level: 3, length: 2.5, maxSpeed: 36, accel: 12.5, turn: 2.3, hp: 75, mass: 340, damageTaken: 1.0, mesh: { kind: 'moto', chopper: true } },
+    maxiscooter: { name: 'Maxi scooter', desc: 'Comodo e robusto, con il parabrezza: va bene anche sul pavé', price: 900, level: 2, maxSpeed: 31, accel: 13.5, turn: 3.0, hp: 55, path: 0.9, rough: 0.7, length: 2.2, mass: 300, mesh: { kind: 'moto', scooter: true, maxi: true } },
+    motard: { name: 'Motard', desc: 'Leggera e cattiva: curve strettissime e salti sui marciapiedi', price: 1700, level: 4, maxSpeed: 37, accel: 18, turn: 3.6, hp: 42, offroad: 0.85, path: 0.95, rough: 0.5, mesh: { kind: 'moto', enduro: true, motard: true } },
     supersportiva: { name: 'Supersportiva', desc: 'Missile su due ruote, punisce ogni errore', price: 2400, level: 5, maxSpeed: 45, accel: 20, turn: 2.8, hp: 34, damageTaken: 1.5, mesh: { kind: 'moto', sport: true } },
   },
   onewheel: {
@@ -27,6 +31,8 @@ export const MODELS = {
     bici: { name: 'Bici da città', desc: 'Più robusta, ottima sullo sterrato', price: 450, level: 2, maxSpeed: 16.3, accel: 8, turn: 3.4, hp: 35, offroad: 0.95, length: 1.7, width: 0.6, mesh: { kind: 'bike' } },
     eskate: { name: 'Skate elettrico', desc: 'Quattro ruotine e un motore: veloce sul liscio, odia il pavé', price: 600, level: 2, maxSpeed: 18.15, accel: 9.5, turn: 3.7, hp: 22, length: 0.95, rough: 1.4, mesh: { kind: 'eskate' } },
     cargo: { name: 'Cargo bike', desc: 'Lenta ma robustissima: le buche non le fanno niente', price: 800, level: 2, maxSpeed: 15.1, accel: 7.5, turn: 3.0, hp: 55, mass: 140, length: 2.3, width: 0.75, damageTaken: 0.8, offroad: 0.9, mesh: { kind: 'bike', cargo: true } },
+    monociclo: { name: 'Monociclo elettrico', desc: 'Una ruota grande e niente manubrio: sguscia ovunque', price: 900, level: 3, maxSpeed: 17, accel: 9, turn: 4.1, hp: 24, length: 0.7, width: 0.45, rough: 1.1, mesh: { kind: 'euc' } },
+    bicicorsa: { name: 'Bici da corsa', desc: 'Velocissima sull’asfalto liscio, soffre pavé e sterrato', price: 1600, level: 4, maxSpeed: 18.7, accel: 9.5, turn: 3.0, hp: 28, offroad: 0.6, rough: 1.35, length: 1.75, width: 0.5, mesh: { kind: 'bike', road: true } },
     ebike: { name: 'E-bike', desc: 'Bici a pedalata assistita: la più veloce tra le leggere', price: 1300, level: 3, maxSpeed: 19.35, accel: 10, turn: 3.3, hp: 35, offroad: 0.9, length: 1.75, width: 0.6, mesh: { kind: 'bike', electric: true } },
   },
 };

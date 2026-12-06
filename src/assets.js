@@ -377,6 +377,24 @@ export function makeVehicleMesh(mode, desc = {}, color) {
       g.add(box(W * 0.2, 0.25, 0.25, darkMat, 0, R + 0.12, L * 0.45 - 0.2));
     }
     if (desc.micro) { g.children.forEach((c) => { if (c.material === glassMat) c.scale.y = 1.35; }); }
+    if (desc.pickup) { // cabina avanti, cassone aperto dietro, assetto alto
+      const roofY = g.userData.roof - 0.04;
+      g.children.forEach((c) => { if (c.material === glassMat || Math.abs(c.position.y - roofY) < 0.02) { c.position.z -= L * 0.2; c.scale.z = 0.75; } });
+      g.children.forEach((c) => { if (!(g.userData.wheels || []).includes(c)) c.position.y += 0.15; });
+      g.userData.wheels.forEach((w) => w.scale.set(1.15, 1.15, 1.15));
+      const bodyC = lambert(color);
+      for (const s of [-1, 1]) g.add(box(0.1, 0.35, L * 0.42, bodyC, s * (W / 2 - 0.05), CB + H + 0.33, L * 0.27));
+      g.add(box(W, 0.35, 0.1, bodyC, 0, CB + H + 0.33, L / 2 - 0.05));
+      g.add(box(W * 0.9, 0.05, L * 0.4, darkMat, 0, CB + H + 0.17, L * 0.27));
+      g.add(box(W * 0.5, 0.3, 0.6, lambert(0x8a6a44), 0.2, CB + H + 0.3, L * 0.3));
+    }
+    if (desc.gt) { // muso lungo e basso, coda tronca, fari sottili, tetto di vetro
+      g.children.forEach((c) => { if (c.material === glassMat) { c.position.z += 0.35; c.scale.set(0.95, 0.85, 1.25); } });
+      g.add(box(W * 0.96, 0.06, 0.08, lightMat, 0, CB + H * 0.7, -L / 2 - 0.02));
+      g.add(box(W * 0.96, 0.06, 0.08, tailMat, 0, CB + H * 0.8, L / 2 + 0.02));
+      g.add(box(W * 0.7, 0.04, L * 0.25, glassMat, 0, CB + H + 0.03, -L * 0.25));
+      g.userData.wheels.forEach((w) => w.scale.set(1.0, 1.12, 1.12));
+    }
     // luci dei freni per mezzo (materiale proprio, si accendono frenando)
     const tail = tailMat.clone();
     g.traverse((o) => { if (o.material === tailMat) o.material = tail; });
@@ -395,6 +413,11 @@ export function makeVehicleMesh(mode, desc = {}, color) {
   }
   if (k === 'moto') {
     const g = makeMoto(color);
+    if (desc.maxi) { // carenatura grande, parabrezza alto, bauletto
+      g.add(box(0.62, 0.5, 1.4, lambert(color), 0, 0.8, 0));
+      g.add(box(0.5, 0.45, 0.05, glassMat, 0, 1.45, -0.72));
+      g.add(box(0.42, 0.32, 0.42, darkMat, 0, 1.25, 0.75));
+    }
     if (desc.scooter) {
       g.add(box(0.5, 0.6, 0.08, lambert(color), 0, 0.85, -0.6)); // scudo anteriore
       g.add(box(0.45, 0.06, 0.6, darkMat, 0, 0.55, -0.15)); // pedana
@@ -410,6 +433,10 @@ export function makeVehicleMesh(mode, desc = {}, color) {
       g.add(box(0.2, 0.05, 0.5, lambert(0xffffff), 0, 1.0, -0.75));
       g.add(box(0.35, 0.3, 0.04, lambert(0xffffff), 0, 1.15, -0.86));
     }
+    if (desc.motard) { // ruote da strada più larghe, fianchetti col numero
+      g.userData.wheels.forEach((w) => { w.scale.set(1.6, 1.05, 1.05); w.position.y = 0.36; });
+      for (const s of [-1, 1]) g.add(box(0.04, 0.3, 0.35, lambert(0xffd23a), s * 0.24, 1.05, 0.25));
+    }
     if (desc.chopper) { // forcella lunga, sella bassa, manubrio alto
       const [fw] = g.userData.wheels; fw.position.z = -1.05;
       g.add(box(0.06, 0.06, 0.75, lambert(0xcccccc), 0, 0.75, -0.75));
@@ -420,6 +447,15 @@ export function makeVehicleMesh(mode, desc = {}, color) {
     return g;
   }
   if (k === 'onewheel') return makeOnewheel(color);
+  if (k === 'euc') { // monociclo elettrico: ruota grande con carena e pedane, chi guida sta in piedi
+    const g = new THREE.Group();
+    const w = wheel(0.36, 0.14); w.position.set(0, 0.36, 0); g.add(w);
+    g.add(box(0.22, 0.6, 0.6, lambert(color), 0, 0.45, 0));
+    for (const s of [-1, 1]) g.add(box(0.12, 0.03, 0.22, darkMat, s * 0.16, 0.16, 0));
+    const rider = makePerson(color, false, true); rider.position.y = 0.18; g.add(rider);
+    g.userData.wheels = [w]; g.userData.rider = rider;
+    return g;
+  }
   if (k === 'kickscooter') {
     const g = new THREE.Group();
     g.add(box(0.18, 0.06, 0.85, darkMat, 0, 0.15, 0));
@@ -441,6 +477,10 @@ export function makeVehicleMesh(mode, desc = {}, color) {
     g.add(box(0.05, 0.45, 0.05, frame, 0, 0.6, 0.2));
     g.add(box(0.5, 0.04, 0.04, darkMat, 0, 1.0, -0.5));
     if (desc.electric) g.add(box(0.12, 0.14, 0.4, darkMat, 0, 0.55, 0.0));
+    if (desc.road) { // manubrio da corsa basso e ruote sottili
+      ws.forEach((w) => w.scale.set(0.6, 1, 1));
+      g.add(box(0.06, 0.18, 0.12, darkMat, -0.2, 0.92, -0.56)); g.add(box(0.06, 0.18, 0.12, darkMat, 0.2, 0.92, -0.56));
+    }
     if (desc.cargo) { // cassone davanti tra manubrio e ruota anteriore
       ws[0].position.z = -1.05; ws[0].scale.set(0.7, 0.7, 0.7); ws[0].position.y = 0.24;
       g.add(box(0.75, 0.45, 0.7, lambert(0x8a6a44), 0, 0.55, -0.85));
