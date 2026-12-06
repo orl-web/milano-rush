@@ -197,7 +197,7 @@ async function startRace() {
   traffic.fill(sx, sz);
   for (let i = 0; i < 3; i++) trams.spawn(sx, sz, 120, 500);
   pads.seed = (Math.random() * 1e9) | 0;
-  pads.fill(sx, sz, [{ x: sx, z: sz }, { x: fx, z: fz }]);
+  pads.fill(sx, sz, [{ x: sx, z: sz }, { x: fx, z: fz }], { x: fx, z: fz });
   beacon.position.set(fx, 0, fz);
   beacon.rotation.y = -Math.atan2(sx - fx, -(sz - fz));
   beacon.visible = true;
