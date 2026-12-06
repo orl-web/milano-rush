@@ -255,6 +255,7 @@ async function startRace() {
   show('menu', false); show('results', false); show('loading');
   S.bots = +$('opt-bots').value;
   S.humans = Math.max(1, Math.min(4, +$('opt-players').value || 1)); // schermo diviso: da 1 a 4 giocatori
+  if (S.humans > 1) toastAny(S.devices.slice(0, S.humans).map((d, i) => `G${i + 1}: ${DEVICES[d].name}`).join(' · '));
   S.trafficBase = +$('opt-traffic').value;
   traffic.density = S.trafficBase * trafficByHour(S.hour);
   Racer.chaos = S.trafficBase >= 1.5; // in Caos i bot guidano in modo più imprevedibile
@@ -322,11 +323,17 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && S.mapOpen) { toggleMap(false); return; }
   if (e.code === 'Escape' && (S.phase === 'race' || S.phase === 'countdown' || S.phase === 'paused')) togglePause(S.phase !== 'paused');
   if (e.code === 'KeyC') S.camMode = (S.camMode + 1) % 3;
-  if (e.code === 'KeyR' && S.phase === 'race') resetPlayer();
-  if (e.code === 'KeyG' && S.phase === 'race') abandonVehicle();
-  // giocatore 2 sulla stessa tastiera: , rimettiti in strada · . scendi dal mezzo
-  if (S.humans > 1 && S.phase === 'race' && e.code === 'Comma') resetPlayer(S.racers[1]);
-  if (S.humans > 1 && S.phase === 'race' && e.code === 'Period') abandonVehicle(S.racers[1]);
+  if (S.humans > 1) {
+    // schermo diviso: R/G per chi usa la tastiera WASD, virgola/punto per chi usa le frecce
+    if (S.phase === 'race') for (const dk of ['kbL', 'kbR']) {
+      const i = humanIndexWith(dk); if (i < 0) continue;
+      if (e.code === DEVICES[dk].reset) resetPlayer(S.racers[i]);
+      if (e.code === DEVICES[dk].abandon) abandonVehicle(S.racers[i]);
+    }
+  } else {
+    if (e.code === 'KeyR' && S.phase === 'race') resetPlayer();
+    if (e.code === 'KeyG' && S.phase === 'race') abandonVehicle();
+  }
   if (e.code === 'ControlRight') e.preventDefault();
   if (e.code === 'Enter' || e.code === 'KeyE') startMarkerRace();
   if (e.code === 'KeyM' && (S.phase === 'race' || S.phase === 'paused' || S.phase === 'menu')) toggleMap(!S.mapOpen);
@@ -374,7 +381,7 @@ gp.onConnect = (on, id) => {
 gp.onActive = (on) => { document.body.classList.toggle('gp', on); updateKeyHint(); };
 function toastAny(msg) { if (S.phase === 'race' || S.phase === 'countdown') toast(msg, 2.5); else { const n = $('gp-note'); n.textContent = msg; n.classList.add('show'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.remove('show'), 2500); } }
 function updateKeyHint() {
-  if (S.humans > 1) { $('keys').textContent = 'G1: WASD · Spazio drift/spara · Shift sinistro scatto · G scendi · R strada  |  G2: frecce · Ctrl destro drift/spara · Shift destro scatto · . scendi · , strada  |  G3 e G4: controller 3 e 4 (anche G1 e G2 possono usare i controller 1 e 2)'; return; }
+  if (S.humans > 1) { $('keys').textContent = S.racers.slice(0, S.humans).map((r, i) => `${r.name}: ${deviceOf(i).name}`).join('  ·  ') + '  ·  Esc o Start pausa · M mappa'; return; }
   $('keys').textContent = gp.active
     ? 'RT gas · LT freno · levetta sterzo · A freno a mano e drift / spara · X scatto · LB rimettiti in strada · B scendi dal mezzo · Y camera (inizia gara in Esplora) · View mappa · Start pausa'
     : 'W/↑ gas · S/↓ freno · A D sterzo · Spazio freno a mano e drift (tienilo in curva, poi gas: turbo!) / spara · Shift scatto · R rimettiti in strada · G scendi dal mezzo · M mappa · Invio inizia gara (Esplora) · C camera · Esc pausa';
@@ -392,10 +399,10 @@ function pollPads(dt) {
   if (gp.hit(PB.BACK) && (S.phase === 'race' || S.phase === 'paused' || S.phase === 'menu') && $('pause').classList.contains('hidden')) toggleMap(!S.mapOpen);
   if (inGame && !S.mapOpen) {
     if (gp.hit(PB.Y)) { if (S.free && S.nearMarker) startMarkerRace(); else S.camMode = (S.camMode + 1) % 3; }
-    if (gp.hit(PB.LB) && S.phase === 'race') resetPlayer();
-    if (gp.hit(PB.B) && S.phase === 'race') abandonVehicle();
-    // schermo diviso: dal secondo controller in poi, ognuno comanda il suo giocatore
-    if (S.humans > 1 && S.phase === 'race') gp.slots.forEach((sl, k) => { const r = k > 0 && k < S.humans ? S.racers[k] : null; if (!r) return; if (sl.hit(PB.LB)) resetPlayer(r); if (sl.hit(PB.B)) abandonVehicle(r); });
+    if (S.humans <= 1 && gp.hit(PB.LB) && S.phase === 'race') resetPlayer();
+    if (S.humans <= 1 && gp.hit(PB.B) && S.phase === 'race') abandonVehicle();
+    // schermo diviso: ogni controller comanda solo il giocatore a cui è assegnato
+    if (S.humans > 1 && S.phase === 'race') gp.slots.forEach((sl, k) => { const i = humanIndexWith('pad' + k); if (i < 0) return; const r = S.racers[i]; if (sl.hit(PB.LB)) resetPlayer(r); if (sl.hit(PB.B)) abandonVehicle(r); });
     return;
   }
   menuNav(gp, (id) => {
@@ -405,15 +412,48 @@ function pollPads(dt) {
   });
 }
 
-// comandi del giocatore i: G1 tastiera (WASD, e frecce se gioca da solo) + touch + controller 1; G2 frecce + controller 2; G3, G4 controller 3 e 4
+// ---- comandi separati per giocatore (schermo diviso) ----
+// ogni giocatore ha un solo dispositivo: tastiera a sinistra (WASD), tastiera a destra (frecce) o un controller.
+// Un dispositivo comanda un solo giocatore. Da soli si usa tutto insieme (tastiera, touch e controller).
+const DEVICES = {
+  kbL: { name: 'Tastiera WASD', keys: 'W A S D guida · Spazio drift/spara · Shift sx scatto · G scendi · R strada', up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], fire: ['Space', 'KeyF'], sprint: ['ShiftLeft'], reset: 'KeyR', abandon: 'KeyG' },
+  kbR: { name: 'Tastiera frecce', keys: 'Frecce guida · Ctrl dx (o 0 tastierino) drift/spara · Shift dx scatto · . scendi · , strada', up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], fire: ['ControlRight', 'Numpad0'], sprint: ['ShiftRight'], reset: 'Comma', abandon: 'Period' },
+  pad0: { name: 'Controller 1', pad: 0 }, pad1: { name: 'Controller 2', pad: 1 }, pad2: { name: 'Controller 3', pad: 2 }, pad3: { name: 'Controller 3', pad: 3 },
+};
+DEVICES.pad3.name = 'Controller 4';
+const PAD_KEYS = 'RT gas · LT freno · levetta sterzo · A drift/spara · X scatto · B scendi · LB strada';
+const DEFAULT_DEV = ['kbL', 'kbR', 'pad0', 'pad1'];
+S.devices = DEFAULT_DEV.slice();
+function buildPlayersCtrl() {
+  const n = +$('opt-players').value || 1, box = $('players-ctrl');
+  box.classList.toggle('hidden', n < 2);
+  box.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const lab = document.createElement('label');
+    lab.innerHTML = `G${i + 1} <select data-p="${i}">${Object.entries(DEVICES).map(([k, d]) => `<option value="${k}" ${S.devices[i] === k ? 'selected' : ''}>${d.name}</option>`).join('')}</select>`;
+    const sel = lab.querySelector('select');
+    // scegliendo un dispositivo già usato da un altro giocatore, i due si scambiano
+    sel.onchange = () => { const v = sel.value, j = S.devices.indexOf(v); if (j >= 0 && j !== i && j < n) S.devices[j] = S.devices[i]; S.devices[i] = v; buildPlayersCtrl(); };
+    box.appendChild(lab);
+  }
+}
+$('opt-players').addEventListener('change', buildPlayersCtrl); buildPlayersCtrl();
+function deviceOf(i) { return DEVICES[S.devices[i]] || DEVICES.kbL; }
+function humanIndexWith(devKey) { for (let i = 0; i < S.humans; i++) if (S.devices[i] === devKey) return i; return -1; }
 function readHumanInput(p, i) {
-  if (i === 0) return readPlayerInput(p);
-  const c = p.ctrl, sl = (gp.slots || [])[i] || { steer: 0, throttle: 0, brake: 0, handbrake: false, sprint: false };
-  const kb = i === 1;
-  const up = kb && keys.has('ArrowUp'), down = kb && keys.has('ArrowDown'), ks = kb ? (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0) : 0;
-  const fire = (kb && (keys.has('ControlRight') || keys.has('Numpad0'))) || sl.handbrake;
-  c.throttle = Math.max(up ? 1 : 0, sl.throttle); c.brake = Math.max(down ? 1 : 0, sl.brake); c.steer = ks || sl.steer;
-  c.sprint = (kb && keys.has('ShiftRight')) || sl.sprint;
+  if (S.humans <= 1) return readPlayerInput(p);
+  const d = deviceOf(i), c = p.ctrl, any = (list) => list.some((k) => keys.has(k));
+  let thr = 0, brk = 0, steer = 0, fire = false, sprint = false;
+  if (d.pad !== undefined) {
+    const sl = (gp.slots || [])[d.pad];
+    if (sl) { thr = sl.throttle; brk = sl.brake; steer = sl.steer; fire = sl.handbrake; sprint = sl.sprint; }
+  } else {
+    thr = any(d.up) ? 1 : 0; brk = any(d.down) ? 1 : 0; steer = (any(d.right) ? 1 : 0) - (any(d.left) ? 1 : 0);
+    fire = any(d.fire); sprint = any(d.sprint);
+  }
+  // il touch va sempre al giocatore 1
+  if (i === 0) { thr = Math.max(thr, touch.gas ? 1 : 0); brk = Math.max(brk, touch.brake ? 1 : 0); steer = steer || ((touch.right ? 1 : 0) - (touch.left ? 1 : 0)); fire = fire || !!touch.fire; sprint = sprint || !!touch.gas; }
+  c.throttle = thr; c.brake = brk; c.steer = steer; c.sprint = sprint;
   c.handbrake = p.mode !== 'foot' && fire; c.fire = p.mode === 'foot' && fire;
 }
 function readPlayerInput(p) {
@@ -658,7 +698,7 @@ function setupViews(humans) {
     const v = { p, cam: i === 0 ? camera : new THREE.PerspectiveCamera(65, 1, 0.3, 1400), pos: i === 0 ? camPos : new THREE.Vector3(), look: i === 0 ? camLook : new THREE.Vector3(), arrow: null };
     if (humans.length > 1) {
       const el = document.createElement('div'); el.className = 'vhud';
-      el.innerHTML = `<b class="vname" style="background:#${p.color.toString(16).padStart(6, '0')}">${p.name}</b><span class="varrow"><svg viewBox="0 0 48 64"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="vdist"></span><span class="vpos"></span><span class="vspeed"></span><span class="vchain"></span>`;
+      el.innerHTML = `<b class="vname" style="background:#${p.color.toString(16).padStart(6, '0')}">${p.name}</b><span class="varrow"><svg viewBox="0 0 48 64"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="vdist"></span><span class="vpos"></span><span class="vspeed"></span><span class="vchain"></span><small class="vkeys">${deviceOf(i).name}: ${deviceOf(i).keys || PAD_KEYS}</small>`;
       box.appendChild(el); v.hud = el;
     }
     return v;

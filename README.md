@@ -83,13 +83,15 @@ npm run preview
 
 Nel menu scegli **Giocatori** 2, 3 o 4: lo schermo si divide (2 = sopra e sotto, 3-4 = quattro riquadri) e ogni riquadro ha il suo pannellino con nome, freccia, distanza, posizione, velocità e mezzi rimasti. Con 3-4 giocatori le ombre si spengono per restare fluidi.
 
-| Giocatore | Comandi |
-|---|---|
-| G1 | W A S D, Spazio drift/spara, Shift sinistro scatto, G scendi, R rimettiti in strada; oppure il controller 1 |
-| G2 | frecce, Ctrl destro (o 0 del tastierino) drift/spara, Shift destro scatto, . (punto) scendi, , (virgola) rimettiti in strada; oppure il controller 2 |
-| G3, G4 | controller 3 e 4 (stessi tasti del controller: B scendi, LB rimettiti in strada) |
+Sotto la scelta dei giocatori ognuno sceglie il **suo** dispositivo, che comanda solo lui: Tastiera WASD, Tastiera frecce, Controller 1, 2, 3 o 4 (di serie G1 WASD, G2 frecce, G3 controller 1, G4 controller 2). Se scegli un dispositivo già preso, i due giocatori se lo scambiano. Ogni riquadro ricorda i comandi del suo giocatore; il touch del telefono comanda sempre G1.
 
-I risultati arrivano quando tutti i giocatori sono arrivati (al massimo 45 secondi dopo il primo). Monete ed esperienza vanno al giocatore 1.
+| Dispositivo | Comandi |
+|---|---|
+| Tastiera WASD | W A S D guida, Spazio drift/spara, Shift sinistro scatto, G scendi, R rimettiti in strada |
+| Tastiera frecce | frecce guida, Ctrl destro (o 0 del tastierino) drift/spara, Shift destro scatto, . (punto) scendi, , (virgola) rimettiti in strada |
+| Controller | RT gas, LT freno, levetta sterzo, A drift/spara, X scatto, B scendi, LB rimettiti in strada |
+
+Pausa (Esc o Start) e mappa (M o View) valgono per tutti. I risultati arrivano quando tutti i giocatori sono arrivati (al massimo 45 secondi dopo il primo). Monete ed esperienza vanno al giocatore 1.
 
 ### Controller
 
