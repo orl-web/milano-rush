@@ -20,15 +20,19 @@ const ROAD_COLOR = (cls, flags) => {
 const SURF_COLOR = { 1: 0x6f6c68, 2: 0x5d5249, 3: 0xa89574, 4: 0x6f9a4f, 5: 0x7a5a3c };
 const FACADES = [0xd9a15b, 0xc96d4b, 0xe8d8b5, 0xb7b2a8, 0xe9c46a, 0xddd6c8, 0xa85a3c, 0xd4b48c, 0xcfa98a, 0xbfb8a5];
 
+// su molti telefoni le texture sRGB con mipmap non si preparano e i muri escono neri: lì si usa il formato normale
+const SAFE_TEX = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search));
+// con il formato normale i colori disegnati vanno convertiti, così i muri restano uguali
+const texCol = (hex) => SAFE_TEX ? '#' + new THREE.Color(hex).getHexString(THREE.LinearSRGBColorSpace) : hex;
 function windowTexture() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
   const g = c.getContext('2d');
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#5b6470'; g.fillRect(18, 14, 28, 34);
-  g.fillStyle = '#8c96a3'; g.fillRect(20, 16, 24, 14);
-  g.fillStyle = '#e0dcd4'; g.fillRect(14, 48, 36, 4);
+  g.fillStyle = texCol('#5b6470'); g.fillRect(18, 14, 28, 34);
+  g.fillStyle = texCol('#8c96a3'); g.fillRect(20, 16, 24, 14);
+  g.fillStyle = texCol('#e0dcd4'); g.fillRect(14, 48, 36, 4);
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = SAFE_TEX ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
 }
@@ -649,7 +653,7 @@ function fenceTexture() {
   x.fillRect(0, 2, 32, 4); x.fillRect(0, 52, 32, 3); // traverse in alto e in basso
   for (const bx of [7, 23]) { x.beginPath(); x.moveTo(bx - 4, 3); x.lineTo(bx, -4); x.lineTo(bx + 4, 3); x.fill(); } // punte
   const t = new THREE.CanvasTexture(c);
-  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = SAFE_TEX ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   return t;
 }
 function wallQuad(x0, z0, x1, z1, h, col, P, N, C) {

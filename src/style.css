@@ -245,3 +245,34 @@ body.free .nav-pick { display: flex; }
 .globe-panel { width: min(720px, 100%); }
 #globe-canvas { width: 100%; height: min(60vh, 460px); display: block; cursor: grab; touch-action: none; }
 .globe-cities button { flex: 1 1 160px; }
+/* telefono in orizzontale (schermi bassi): HUD compatto e pulsanti più piccoli e trasparenti, così resta più spazio per il gioco */
+@media (max-height: 500px) {
+  body.touch #hud-top { top: max(6px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
+  body.touch .pill { font-size: 14px; padding: 3px 9px; }
+  body.touch #compass { padding: 2px 10px 2px 6px; column-gap: 6px; border-radius: 12px; }
+  body.touch #compass-arrow { width: 22px; height: 28px; }
+  body.touch #dist { font-size: 17px; }
+  body.touch #dist-label { font-size: 8px; letter-spacing: 1px; }
+  body.touch #time-col { flex-direction: row; align-items: center; gap: 4px; }
+  body.touch #clock { font-size: 11px; padding: 3px 7px; }
+  body.touch #hud-bottom { top: 38px; left: max(8px, env(safe-area-inset-left)); gap: 4px; }
+  body.touch #speed { font-size: 15px; padding: 2px 8px; }
+  body.touch #speed small { font-size: 10px; }
+  body.touch #chain { gap: 3px; }
+  body.touch #chain span { font-size: 12px; padding: 2px 4px; border-radius: 7px; }
+  body.touch #surf { font-size: 10px; padding: 2px 6px; }
+  body.touch #hp-col { gap: 3px; }
+  body.touch #hp-col #hp-wrap { width: 84px; height: 7px; }
+  body.touch #toast { font-size: 15px; top: 24%; }
+  body.touch #drift { font-size: 20px; top: 15%; }
+  body.touch #countdown { font-size: 64px; }
+  #touch-top { top: max(38px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); flex-direction: row; gap: 5px; }
+  #touch-top button { width: 34px; height: 34px; font-size: 15px; border-radius: 9px; background: rgba(14,16,22,.4); }
+  #touch { height: auto; padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); align-items: flex-end; }
+  .tgroup { gap: 8px; }
+  .tgroup button { width: 54px; height: 54px; font-size: 20px; background: rgba(14,16,22,.35); }
+  .tgroup.left button { width: 62px; height: 62px; }
+  .tgroup button.gas { width: 66px; height: 66px; background: rgba(46,160,90,.45); }
+  .tgroup button.fire { font-size: 11px; background: rgba(230,57,70,.5); }
+  #t-go { bottom: 80px; font-size: 16px; padding: 10px 20px; }
+}

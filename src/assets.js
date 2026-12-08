@@ -1,5 +1,7 @@
 // Modelli 3D procedurali low-poly (originali): auto, moto, persona, traffico, rottami, freccia.
 import * as THREE from 'three';
+// sui telefoni texture in formato normale (con sRGB + mipmap alcuni le mostrano nere)
+const SAFE_TEX = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search));
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
@@ -301,7 +303,7 @@ function iconTexture(txt, bg) {
   const x = c.getContext('2d');
   x.fillStyle = bg; x.beginPath(); x.arc(64, 64, 60, 0, Math.PI * 2); x.fill();
   x.font = '72px "Segoe UI Emoji", "Apple Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = SAFE_TEX ? THREE.NoColorSpace : THREE.SRGBColorSpace; return t;
 }
 let padTex = null;
 export function padTextures() {
@@ -332,7 +334,7 @@ function textSign(lines, bg, fg, w = 256, h = 128) {
   x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 8; x.strokeRect(6, 6, w - 12, h - 12);
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
   lines.forEach((l, i) => { x.font = `bold ${i === 0 ? 34 : 30}px system-ui`; x.fillText(l, w / 2, h / 2 + (i - (lines.length - 1) / 2) * 40); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; signTex[key] = t; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = SAFE_TEX ? THREE.NoColorSpace : THREE.SRGBColorSpace; signTex[key] = t; return t;
 }
 // fila di barriere new jersey bianche e rosse larga 'width', con cartelli
 export function makeRoadBlock(width, detourLeft) {

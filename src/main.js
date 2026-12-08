@@ -393,8 +393,14 @@ function toggleMap(on) {
   else if (S.phase === 'paused' && !on && $('pause').classList.contains('hidden')) S.phase = pausedFrom;
 }
 function startMarkerRace() { if (S.free && S.phase === 'race' && S.nearMarker) { S.race = S.nearMarker; startRace(); } }
-const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).has('touch'); // ?touch per provare i comandi touch dal computer
 if (IS_TOUCH) document.body.classList.add('touch');
+// telefono: schermo intero (senza barra del browser) al primo tocco su comandi o pulsanti
+function goFullscreen() {
+  if (!IS_TOUCH || document.fullscreenElement || !document.fullscreenEnabled || window.matchMedia('(display-mode: fullscreen)').matches) return;
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+}
+if (IS_TOUCH) { document.addEventListener('touchend', goFullscreen, { capture: true }); document.addEventListener('click', goFullscreen, { capture: true }); }
 
 // ---- controller ----
 const gp = new Pads();
