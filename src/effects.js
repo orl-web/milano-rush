@@ -81,7 +81,7 @@ export class RoadFx {
   racer(r, dt) {
     if (r.mode === 'foot') { this.tracks.delete(r); return; }
     const p = r.prof, fx = Math.sin(r.h), fz = -Math.cos(r.h), rx = Math.cos(r.h), rz = Math.sin(r.h);
-    const sp = r.speed, surf = r.surf || {}, y = surf.road || surf.path ? 0.118 : 0.06;
+    const sp = r.speed, surf = r.surf || {}, y = surf.road || surf.path ? 0.14 : 0.06;
     const vf = r.vx * fx + r.vz * fz;
     const hardBrake = r.ctrl.brake > 0.5 && vf > 11;
     const sliding = r.drifting || (r.ctrl.handbrake && sp > 5) || hardBrake || (r.slip || 0) > 3;
@@ -144,18 +144,22 @@ export class RoadFx {
       const kind = roll < 0.4 ? 'pothole' : roll < 0.78 ? 'puddle' : 'manhole';
       const r = kind === 'puddle' ? 1.6 + this.rnd() * 1.6 : kind === 'pothole' ? 0.55 + this.rnd() * 0.3 : 0.45;
       const mesh = hazardMesh(kind, r);
-      mesh.position.set(x, 0.122, z); mesh.rotation.y = this.rnd() * 6;
+      mesh.position.set(x, 0.142, z); mesh.rotation.y = this.rnd() * 6;
       this.scene.add(mesh);
       this.hazards.push({ x, z, r, kind, mesh });
       return;
     }
   }
+  // schermo diviso: punti di riferimento (tutti i giocatori umani). Senza, vale solo il giocatore 1
+  pts(px, pz) { return this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]; }
+  dist(x, z, px = this.px, pz = this.pz) { let d = Infinity; for (const a of this.pts(px, pz)) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; }
+  pick(px, pz) { const l = this.pts(px, pz); this.turn = ((this.turn || 0) + 1) % l.length; return l[this.turn]; }
   updateHazards(px, pz, count = 70) {
     for (let i = this.hazards.length - 1; i >= 0; i--) {
       const h = this.hazards[i];
-      if (Math.hypot(h.x - px, h.z - pz) > 560) { this.scene.remove(h.mesh); this.hazards.splice(i, 1); }
+      if (this.dist(h.x, h.z, px, pz) > 560) { this.scene.remove(h.mesh); this.hazards.splice(i, 1); }
     }
-    for (let i = 0; i < 3 && this.hazards.length < count; i++) this.spawnHazard(px, pz);
+    for (let i = 0; i < 3 && this.hazards.length < count * this.pts(px, pz).length; i++) { const a = this.pick(px, pz); this.spawnHazard(a.x, a.z); }
   }
   // effetto delle insidie su un concorrente; restituisce il tipo colpito (per HUD e statistiche)
   applyHazards(r, dt) {

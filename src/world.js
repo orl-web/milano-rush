@@ -161,7 +161,8 @@ export class World {
     let nb = 0;
     for (const b of data.b) {
       if (++nb % 20 === 0) yield;
-      const h = b[0], minH = b[1], id = b[2];
+      // piccolo scarto di altezza per edificio: tetti di edifici sovrapposti (parti dello stesso palazzo) non sfarfallano
+      const id = b[2], h = b[0] + ((id >>> 0) % 5) * 0.06, minH = b[1];
       let pts = b.slice(3);
       if (this.excludeZones && this.excluded(pts)) continue; // al suo posto c'è un monumento
       let A = 0; for (let i = 0, n = pts.length; i < n; i += 2) { const j = (i + 2) % n; A += pts[i] * pts[j + 1] - pts[j] * pts[i + 1]; }
@@ -260,7 +261,8 @@ export class World {
     const mp = [], mn = [], mc = [];
     for (const r of data.r) {
       const cls = r[0], w = r[1], flags = r[2], surf = r[3], pts = r.slice(4);
-      const y = cls <= 9 ? 0.08 : 0.1 + (cls === 12 ? 0.005 : 0);
+      // strati separati: agli incroci le strade di tipo diverso non sono più alla stessa quota (niente sfarfallio)
+      const y = cls <= 9 ? (cls <= 5 ? 0.096 : 0.08) + (SURF_COLOR[surf] ? 0.008 : 0) : 0.125 + (cls === 12 ? 0.008 : 0);
       col.setHex(cls <= 9 && SURF_COLOR[surf] ? SURF_COLOR[surf] : ROAD_COLOR(cls, flags));
       ribbon(pts, w, y, col, sp, sn, sc, true);
       const ri = ch.roads.length; ch.roads.push({ cls, w, flags, surf, pts });
@@ -275,8 +277,8 @@ export class World {
         }
       }
       // segnaletica: linea tratteggiata centrale sulle strade principali a doppio senso
-      if (cls <= 5 && !(flags & 4) && w >= 8) dashes(pts, 0.095, mp, mn, mc);
-      if (flags & 16) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
+      if (cls <= 5 && !(flags & 4) && w >= 8) dashes(pts, 0.112, mp, mn, mc);
+      if (flags & 16) { col.setHex(0x55575c); railPair(pts, 0.72, 0.115, col, mp, mn, mc); }
     }
     if (sp.length) ch.group.add(mesh(this.mat.flat, sp, sn, sc));
     yield;
@@ -370,7 +372,7 @@ export class World {
       if (kind === 1 || kind === 2) {
         col.setHex(0x3b7ea1); ribbon(pts, w, 0.05, col, lp, ln, lc, true);
         ch.water.push({ line: pts, w });
-      } else if (kind === 3) { col.setHex(0x55575c); railPair(pts, 0.72, 0.098, col, mp, mn, mc); }
+      } else if (kind === 3) { col.setHex(0x55575c); railPair(pts, 0.72, 0.115, col, mp, mn, mc); }
       else if (kind === 4) { col.setHex(0x6e6259); ribbon(pts, w, 0.07, col, lp, ln, lc, false); col.setHex(0x4a4440); railPair(pts, 0.72, 0.075, col, mp, mn, mc); }
       else if (kind === 5) {
         col.setHex(0xb9a88f);

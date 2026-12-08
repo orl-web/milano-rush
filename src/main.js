@@ -36,7 +36,7 @@ const scene = new THREE.Scene();
 const SKY = 0xa9c6dd;
 scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, VIEW.fog[0], VIEW.fog[1]);
-const camera = new THREE.PerspectiveCamera(65, 1, 0.3, 1400);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.5, 1400);
 const hemi = new THREE.HemisphereLight(0xe4f0ff, 0x8a7a66, 1.15);
 scene.add(hemi);
 // luce dei fari: di notte illumina la strada davanti al giocatore
@@ -556,7 +556,12 @@ function updateBullets(dt) {
       }
       if (!dead) for (const c of targets) {
         if (Math.abs(c.x - b.x) > 16 || Math.abs(c.z - b.z) > 16) continue;
-        if (insideBody(c, b.x, b.z, 0.1)) { spark(b.x, b.z, 3); dead = true; if (c.state === 'drive') c.speed *= 0.5; break; }
+        if (insideBody(c, b.x, b.z, 0.1)) {
+          spark(b.x, b.z, 3, c.ped ? undefined : 0xffb347); dead = true;
+          if (traffic.shot(c)) { if (b.owner === S.player || (S.humans > 1 && S.racers.indexOf(b.owner) >= 0 && S.racers.indexOf(b.owner) < S.humans)) { S.run.shotWrecks = (S.run.shotWrecks || 0) + 1; toast('💥 Mezzo distrutto!', 1.6); } }
+          else if (!traffic.all.includes(c) && c.state === 'drive') c.speed *= 0.5; // tram
+          break;
+        }
       }
       if (!dead && world.collide({ x: b.x, z: b.z, radius: 0.1 }, 'foot')) { spark(b.x, b.z, 2, 0xcccccc); dead = true; }
     }
@@ -729,7 +734,7 @@ S.views = [{ p: null, cam: camera, pos: camPos, look: camLook }];
 function setupViews(humans) {
   const box = $('views-hud'); box.innerHTML = '';
   S.views = humans.map((p, i) => {
-    const v = { p, cam: i === 0 ? camera : new THREE.PerspectiveCamera(65, 1, 0.3, 1400), pos: i === 0 ? camPos : new THREE.Vector3(), look: i === 0 ? camLook : new THREE.Vector3(), arrow: null };
+    const v = { p, cam: i === 0 ? camera : new THREE.PerspectiveCamera(65, 1, 0.5, 1400), pos: i === 0 ? camPos : new THREE.Vector3(), look: i === 0 ? camLook : new THREE.Vector3(), arrow: null };
     if (humans.length > 1) {
       const el = document.createElement('div'); el.className = 'vhud';
       el.innerHTML = `<b class="vname" style="background:#${p.color.toString(16).padStart(6, '0')}">${p.name}</b><span class="varrow"><svg viewBox="0 0 48 64"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></span><span class="vdist"></span><span class="vpos"></span><span class="vspeed"></span><span class="vchain"></span><small class="vkeys">${deviceOf(i).name}: ${deviceOf(i).keys || PAD_KEYS}</small>`;
@@ -783,7 +788,12 @@ function updateCamera(dt) {
   const p = S.player;
   sun.position.set(p.x + S.sunDir.x * 160, Math.max(20, S.sunDir.y * 160), p.z + S.sunDir.z * 160); sun.target.position.set(p.x, 0, p.z);
   headLight.position.set(p.x + Math.sin(p.h) * 8, 3, p.z - Math.cos(p.h) * 8);
-  ground.position.set(p.x, 0, p.z);
+  // schermo diviso: il terreno sta al centro tra i giocatori e si allarga se sono lontani
+  if (S.views.length > 1) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const v of S.views) { x0 = Math.min(x0, v.p.x); x1 = Math.max(x1, v.p.x); z0 = Math.min(z0, v.p.z); z1 = Math.max(z1, v.p.z); }
+    ground.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); ground.scale.setScalar(Math.max(1, (Math.max(x1 - x0, z1 - z0) + 3000) / 4000));
+  } else { ground.position.set(p.x, 0, p.z); ground.scale.setScalar(1); }
 }
 function updateView(v, dt) {
   const p = v.p, camera = v.cam, camPos = v.pos, camLook = v.look;
@@ -1072,6 +1082,9 @@ function tick(dt, now) {
         else toast('🚓 Multa! Sei passato col rosso davanti a un posto di blocco: −10% dei guadagni della gara', 3.5);
       }
     }
+    // schermo diviso: traffico, tram, parcheggi, selettori e insidie seguono tutti i giocatori, non solo il primo
+    const anchors = S.humans > 1 ? S.racers.slice(0, S.humans).map((q) => ({ x: q.x, z: q.z })) : null;
+    for (const sys of [traffic, trams, pads, parking, roadFx, signals]) sys.anchors = anchors;
     parking.update(dt, p.x, p.z);
     traffic.update(dt, p.x, p.z, all);
     trams.update(dt, p.x, p.z, all);
@@ -1085,7 +1098,7 @@ function tick(dt, now) {
     S.hazT = (S.hazT || 0) - dt;
     if (S.hazT <= 0) { S.hazT = 0.5; roadFx.updateHazards(p.x, p.z); }
     for (const r of S.racers) {
-      if (Math.abs(r.x - p.x) > 160 || Math.abs(r.z - p.z) > 160) continue;
+      if (roadFx.dist(r.x, r.z, p.x, p.z) > 160) continue;
       const hk = racing ? roadFx.applyHazards(r, dt) : null;
       if (r === p && hk === 'pothole') { S.run.potholes++; career.add('potholes'); S.jolt = 0.35; gp.rumble(0.7, 0.4, 160); if (p.mode !== 'car') toast('Buca!', 1); }
       if (r === p && hk === 'manhole') { S.jolt = 0.15; gp.rumble(0.25, 0.2, 90); }

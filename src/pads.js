@@ -18,6 +18,10 @@ export class VehiclePads {
 
   // cerca un punto buono vicino a (px, pz): incroci delle strade principali (primarie, secondarie, terziarie)
   // oppure l'imbocco di un taglio pedonale (vialetto, parco, zona pedonale) su una strada carrabile
+  // schermo diviso: punti di riferimento (tutti i giocatori umani). Senza, vale solo il giocatore 1
+  pts(px, pz) { return this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]; }
+  dist(x, z, px = this.px, pz = this.pz) { let d = Infinity; for (const a of this.pts(px, pz)) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; }
+  pick(px, pz) { const l = this.pts(px, pz); this.turn = ((this.turn || 0) + 1) % l.length; return l[this.turn]; }
   spawn(px, pz, minR, maxR, avoid, around) {
     const g = this.graph;
     for (let tries = 0; tries < 16; tries++) {
@@ -67,7 +71,7 @@ export class VehiclePads {
     const tex = padTextures();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const p = this.list[i];
-      if (Math.hypot(p.x - px, p.z - pz) > 1100) { this.scene.remove(p.mesh); this.list.splice(i, 1); continue; }
+      if (this.dist(p.x, p.z, px, pz) > 1100) { this.scene.remove(p.mesh); this.list.splice(i, 1); continue; }
       const u = p.mesh.userData;
       if (!p.ready) {
         p.cooldown -= dt;
@@ -94,7 +98,8 @@ export class VehiclePads {
       u.sprite.position.y = 3.2 + Math.sin(this.t * 2 + i) * 0.25;
       u.ring.rotation.z = this.t * 1.5;
     }
-    if (this.list.length < TRAFFIC.pads) {
+    if (this.list.length < TRAFFIC.pads * this.pts(px, pz).length) {
+      ({ x: px, z: pz } = this.pick(px, pz));
       const cp = this.rnd() < 0.5 ? this.corridorPoint(px, pz) : null;
       if (cp && Math.hypot(cp.x - px, cp.z - pz) > 250) this.spawn(px, pz, 0, 90, null, cp); else this.spawn(px, pz, 300, 750);
     }

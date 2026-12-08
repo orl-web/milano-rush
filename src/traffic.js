@@ -2,7 +2,8 @@
 // con le 4 frecce, rider delivery in bici che vanno anche contromano e attraversano a caso.
 import { TRAFFIC, hitCircles } from './config.js';
 import { F_ONEWAY } from './graph.js';
-import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards, makePoliceCar, bake, disposeModel } from './assets.js';
+import { makeTrafficVehicle, makeDoubleParked, makeRider, makePedestrian, forgetHazards, makePoliceCar, bake, disposeModel, makeWreck } from './assets.js';
+import { spawnBreak } from './breakfx.js';
 
 const LANE_WIDTH = { 1: 14, 2: 12, 3: 12, 4: 10, 5: 9, 6: 7, 7: 7, 8: 6, 9: 5 };
 const CRUISE = { 1: 22, 2: 18, 3: 14, 4: 13, 5: 12, 6: 10, 7: 9, 8: 6, 9: 6 };
@@ -22,6 +23,10 @@ export class Traffic {
     for (const c of this.all) { this.scene.remove(c.mesh); forgetHazards(c.mesh); disposeModel(c.mesh); }
     this.cars = []; this.parked = []; this.riders = []; this.peds = [];
   }
+  // schermo diviso: punti di riferimento (tutti i giocatori umani). Senza, vale solo il giocatore 1
+  pts(px, pz) { return this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]; }
+  dist(x, z, px = this.px, pz = this.pz) { let d = Infinity; for (const a of this.pts(px, pz)) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; }
+  pick(px, pz) { const l = this.pts(px, pz); this.turn = ((this.turn || 0) + 1) % l.length; return l[this.turn]; }
   rnd() { this.seed = (this.seed * 1664525 + 1013904223) >>> 0; return this.seed / 4294967296; }
 
   cumOf(e) {
@@ -194,7 +199,7 @@ export class Traffic {
         // marciapiede chiuso: passa dall'altra parte se è libera, altrimenti sparisce (ne comparirà un altro)
         const other = this.sample(o.e, o.dir, s2, -side0 * (w / 2 + 1.1));
         if (this.world.clearSpot(other.x, other.z, 0.3) && !(o.passT > 0)) { o.crossTo = -side0 * (w / 2 + 1.1); o.crossing = 20; }
-        else if (Math.hypot(o.x - this.px, o.z - this.pz) > 60) { o.state = 'dead'; o.timer = 10; }
+        else if (this.dist(o.x, o.z) > 60) { o.state = 'dead'; o.timer = 10; }
         else o.narrow = true;
       } else o.narrow = false;
     }
@@ -240,7 +245,7 @@ export class Traffic {
     for (const list of [this.cars, this.parked, this.riders, this.peds]) {
       for (let i = list.length - 1; i >= 0; i--) {
         const o = list[i];
-        const dist = Math.hypot(o.x - px, o.z - pz);
+        const dist = this.dist(o.x, o.z);
         if (dist > TRAFFIC.despawn || (o.state === 'dead' && o.timer > 5)) {
           this.scene.remove(o.mesh); forgetHazards(o.mesh); disposeModel(o.mesh); list.splice(i, 1); continue;
         }
@@ -254,11 +259,17 @@ export class Traffic {
         for (const w of o.mesh.userData.wheels || []) w.rotation.x -= o.speed * dt / 0.36;
       }
     }
-    const target = Math.round(TRAFFIC.count * this.density);
-    for (let k = 0; k < 3 && this.cars.length < target; k++) this.spawnCar(px, pz);
-    if (this.parked.length < TRAFFIC.parked * this.density) this.spawnParked(px, pz);
-    if (this.riders.length < TRAFFIC.riders * this.density) this.spawnRider(px, pz);
-    if (this.peds.length < TRAFFIC.peds * this.density) this.spawnPed(px, pz);
+    // con più giocatori un po' di traffico in più, generato a turno intorno a ciascuno
+    const n = this.pts(px, pz).length, more = this.density * (1 + 0.6 * (n - 1));
+    const target = Math.round(TRAFFIC.count * more);
+    // i nuovi mezzi nascono vicino al giocatore che ne ha meno intorno; quelli in più intorno agli altri spariscono prima
+    const few = (list) => { const l = this.pts(px, pz); if (l.length < 2) return l[0]; let best = l[0], bn = Infinity; for (const a of l) { let c = 0; for (const o of list) if (Math.abs(o.x - a.x) < 300 && Math.abs(o.z - a.z) < 300) c++; if (c < bn) { bn = c; best = a; } } return best; };
+    if (n > 1 && this.cars.length >= target) { const a = few(this.cars); let far = null, fd = 0; for (const c of this.cars) { if (!c.police && c.state === 'drive') { const d = this.dist(c.x, c.z); if (d > 260 && d > fd) { fd = d; far = c; } } } if (far && Math.hypot(far.x - a.x, far.z - a.z) > 300) { far.state = 'dead'; far.timer = 10; } }
+    for (let k = 0; k < 3 && this.cars.length < target; k++) { const a = few(this.cars); this.spawnCar(a.x, a.z); }
+    let a = few(this.riders);
+    if (this.parked.length < TRAFFIC.parked * more) this.spawnParked(a.x, a.z);
+    if (this.riders.length < TRAFFIC.riders * more) this.spawnRider(a.x, a.z);
+    if (this.peds.length < TRAFFIC.peds * more) { a = few(this.peds); this.spawnPed(a.x, a.z); }
   }
 
   // ostacolo più vicino davanti nella propria traiettoria
@@ -385,7 +396,7 @@ export class Traffic {
     }
 
     // fermo da troppo e lontano dal giocatore: sparisce (verrà rimpiazzato)
-    if (car.waitT > 40 && Math.hypot(car.x - this.px, car.z - this.pz) > 120) { car.state = 'dead'; car.timer = 10; }
+    if (car.waitT > 40 && this.dist(car.x, car.z) > 120) { car.state = 'dead'; car.timer = 10; }
     const acc = target > car.speed ? (P === 'hurry' ? 5 : 3) : 8;
     car.speed += Math.max(-acc * dt, Math.min(acc * dt, target - car.speed));
     // le volanti tagliano la strada: prendono anche i sensi unici e vanno sempre a tutta
@@ -449,6 +460,34 @@ export class Traffic {
     o.x = s.x; o.z = s.z;
   }
   // dopo un urto forte il veicolo (o il rider) esce dal percorso e scivola
+  // colpo di pistola su un mezzo del traffico: dopo qualche colpo si rompe (pedoni esclusi)
+  // ritorna true se il mezzo è stato distrutto
+  shot(o) {
+    if (o.ped || o.wrecked || (o.state !== 'drive' && o.state !== 'parked')) return false;
+    o.hits = (o.hits || 0) + 1;
+    const need = o.rider ? 2 : o.kind === 'bus' ? 12 : o.parked ? 7 : 6;
+    if (o.hits < need) { if (o.state === 'drive') o.speed *= 0.5; return false; }
+    this.destroy(o);
+    return true;
+  }
+  destroy(o) {
+    const list = o.rider ? this.riders : o.parked ? this.parked : this.cars;
+    const i = list.indexOf(o); if (i < 0) return;
+    list.splice(i, 1); o.wrecked = true;
+    forgetHazards(o.mesh);
+    const kind = o.rider ? 'onewheel' : 'car';
+    const sp = o.speed || 0, vx = Math.sin(o.h) * sp, vz = -Math.cos(o.h) * sp;
+    // rottame fermo (solo auto, furgoni, bus): fa da ostacolo come quelli dei piloti
+    const ob = o.rider ? null : { x: o.x, z: o.z, r: Math.max(1.9, (o.length || 4.4) / 2.3), mesh: null, t: 0 };
+    if (ob) this.world.dynamic.push(ob);
+    const { x, z, h } = o;
+    spawnBreak(this.scene, o.mesh, kind, x, z, h, vx, vz, () => {
+      if (!ob || !this.world.dynamic.includes(ob)) return;
+      const w = makeWreck('car', 0x8a8a8a);
+      w.position.set(x, 0, z); w.rotation.y = -h;
+      this.scene.add(w); ob.mesh = w;
+    });
+  }
   knock(o, vx, vz) {
     o.state = 'knocked'; o.kinematic = false; o.vx = vx; o.vz = vz; o.timer = 0; o.spin = (Math.random() - 0.5) * 4;
     if (o.parked) { o.parked = false; }

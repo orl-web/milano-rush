@@ -183,7 +183,7 @@ export function makePoliceCar() {
   a.castShadow = b.castShadow = false; g.add(a, b);
   // luce che illumina la strada intorno (alone a terra, rosso/blu)
   const halo = new THREE.Mesh(new THREE.CircleGeometry(4, 16), haloMat);
-  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.13; g.add(halo); g.userData.halo = halo;
+  halo.rotation.x = -Math.PI / 2; halo.position.y = 0.16; g.add(halo); g.userData.halo = halo;
   return g;
 }
 export function forgetHazards(group) { group.traverse((o) => hazardMeshes.delete(o)); }
@@ -313,7 +313,7 @@ export function makeVehiclePad() {
   const ringMat = new THREE.MeshBasicMaterial({ color: 0x29d3ff, transparent: true, opacity: 0.85 });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 6, 32), ringMat); ring.rotation.x = Math.PI / 2; ring.position.y = 0.15; g.add(ring);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(2.0, 32), new THREE.MeshBasicMaterial({ color: 0x29d3ff, transparent: true, opacity: 0.22, depthWrite: false }));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.13; g.add(disc);
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.16; g.add(disc);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.0, 5, 24, 1, true), new THREE.MeshBasicMaterial({ color: 0x29d3ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
   beam.position.y = 2.5; g.add(beam);
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: padTextures().car, depthWrite: false }));

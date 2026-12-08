@@ -49,11 +49,17 @@ export class ParkedRows {
     this.world.dynamic = this.world.dynamic.filter((d) => !d.parkedRow);
     this.cars = []; this.done.clear(); this.body.count = this.rest.count = 0;
   }
+  // schermo diviso: punti di riferimento (tutti i giocatori umani). Senza, vale solo il giocatore 1
+  pts(px, pz) { return this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]; }
+  dist(x, z, px = this.px, pz = this.pz) { let d = Infinity; for (const a of this.pts(px, pz)) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; }
+  pick(px, pz) { const l = this.pts(px, pz); this.turn = ((this.turn || 0) + 1) % l.length; return l[this.turn]; }
   // genera le file sugli archi stradali vicini al punto (px, pz)
-  fillAround(px, pz) {
+  // quota: quante auto al massimo intorno a questo punto (schermo diviso: i posti si dividono tra i giocatori)
+  fillAround(px, pz, quota = MAX) {
     const g = this.graph;
     const seen = new Set();
-    for (let a = 0; a < 24 && this.cars.length < MAX - 12; a++) {
+    const n0 = this.cars.length; let local = 0; for (const c of this.cars) if (Math.hypot(c.x - px, c.z - pz) < FAR) local++;
+    for (let a = 0; a < 24 && this.cars.length < MAX - 12 && local + this.cars.length - n0 < quota - 12; a++) {
       const r = 30 + this.rnd() * NEAR, ang = this.rnd() * Math.PI * 2;
       const n = g.nearest(px + Math.cos(ang) * r, pz + Math.sin(ang) * r, 'car', 60);
       if (!n || seen.has(n.e) || this.done.has(n.e)) continue;
@@ -104,7 +110,7 @@ export class ParkedRows {
     const keep = [];
     let removed = false;
     for (const c of this.cars) {
-      if (Math.hypot(c.x - px, c.z - pz) < FAR) keep.push(c);
+      if (this.dist(c.x, c.z, px, pz) < (this.pts(px, pz).length > 1 ? NEAR + 40 : FAR)) keep.push(c);
       else { removed = true; this.done.delete(c.e); }
     }
     if (removed) {
@@ -113,7 +119,7 @@ export class ParkedRows {
       this.world.dynamic = this.world.dynamic.filter((d) => !d.parkedRow || live.has(d));
       this.dirty = true;
     }
-    this.fillAround(px, pz);
+    const anc = this.pts(px, pz); for (const a of anc) this.fillAround(a.x, a.z, MAX / anc.length);
     if (this.done.size > 20000) this.done = new Set(this.cars.map((c) => c.e));
     if (this.dirty) this.rebuild();
   }

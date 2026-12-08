@@ -91,12 +91,12 @@ export class Signals {
     this.scan -= dt;
     if (this.scan <= 0) {
       this.scan = 0.4;
-      const want = new Set(this.near(this.grid, px, pz, 230));
+      const want = new Set(); for (const a of this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]) for (const s of this.near(this.grid, a.x, a.z, 230)) want.add(s);
       for (const [s, m] of this.active) if (!want.has(s)) { m.visible = false; this.pool.push(m); this.active.delete(s); }
       for (const s of want) {
         if (this.active.has(s)) continue;
         let m = this.pool.pop();
-        if (!m) { if (this.active.size > 160) break; m = makeTrafficLight(); this.scene.add(m); }
+        if (!m) { if (this.active.size > 160 * (this.anchors ? this.anchors.length : 1)) break; m = makeTrafficLight(); this.scene.add(m); }
         m.visible = true; m.position.set(s.x, 0, s.z); m.rotation.y = -Math.atan2(-s.dx, s.dz);
         this.active.set(s, m);
       }

@@ -27,6 +27,10 @@ export class Trams {
     if (dir) { dx = -dx; dz = -dz; }
     return { x: p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t, z: p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t, dx, dz };
   }
+  // schermo diviso: punti di riferimento (tutti i giocatori umani). Senza, vale solo il giocatore 1
+  pts(px, pz) { return this.anchors && this.anchors.length ? this.anchors : [{ x: px, z: pz }]; }
+  dist(x, z, px = this.px, pz = this.pz) { let d = Infinity; for (const a of this.pts(px, pz)) d = Math.min(d, Math.hypot(a.x - x, a.z - z)); return d; }
+  pick(px, pz) { const l = this.pts(px, pz); this.turn = ((this.turn || 0) + 1) % l.length; return l[this.turn]; }
   spawn(px, pz, minR, maxR) {
     if (!this.graph.nE) return;
     for (let tries = 0; tries < 8; tries++) {
@@ -64,10 +68,10 @@ export class Trams {
   update(dt, px, pz, others) {
     for (let i = this.list.length - 1; i >= 0; i--) {
       const t = this.list[i], head = t.segs[0];
-      if (Math.hypot(head.x - px, head.z - pz) > 750) { for (const b of t.segs) this.scene.remove(b.mesh); this.list.splice(i, 1); continue; }
+      if (this.dist(head.x, head.z, px, pz) > 750) { for (const b of t.segs) this.scene.remove(b.mesh); this.list.splice(i, 1); continue; }
       this.move(t, dt, others);
     }
-    if (this.list.length < TRAFFIC.trams) this.spawn(px, pz, 200, 550);
+    if (this.list.length < TRAFFIC.trams * (this.pts(px, pz).length > 1 ? 1.5 : 1)) { const a = this.pick(px, pz); this.spawn(a.x, a.z, 200, 550); }
   }
   move(t, dt, others, warm = false) {
     const head = t.segs[0];
