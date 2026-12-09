@@ -1,5 +1,6 @@
 // Progressione: modelli di veicolo, potenziamenti, monete/esperienza/livelli e traguardi.
 import { VEHICLES, hitCircles } from './config.js';
+import { worldModels } from './worldcars.js';
 
 // ---- modelli: ogni tipo di mezzo ha più versioni, con statistiche e aspetto diversi ----
 // 'mesh' descrive come costruire il modello (vedi assets.makeVehicleMesh)
@@ -46,6 +47,8 @@ export const MODELS = {
     ebike: { name: 'E-bike', desc: 'Bici a pedalata assistita: la più veloce tra le leggere', price: 1300, level: 3, maxSpeed: 19.35, accel: 10, turn: 3.3, hp: 35, offroad: 0.9, length: 1.75, width: 0.6, mesh: { kind: 'bike', electric: true } },
   },
 };
+// auto famose dei paesi europei (vedi worldcars.js), in coda alle auto
+Object.assign(MODELS.car, worldModels());
 export const DEFAULT_SEL = { car: 'berlina', moto: 'naked', onewheel: 'onewheel' };
 export const CLASS_NAMES = { car: 'Auto', moto: 'Moto', onewheel: 'Leggeri' };
 

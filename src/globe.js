@@ -3,6 +3,7 @@
 // Ha un suo piccolo renderer, creato all'apertura e liberato alla chiusura.
 import * as THREE from 'three';
 import { CITIES as CFG } from './config.js';
+import { CAPITALS } from './capitals.js';
 
 // città principali del mondo: si possono scegliere quelle che hanno i dati della mappa (le altre sono «in arrivo»)
 export const CITIES = [
@@ -31,6 +32,8 @@ export const CITIES = [
   { id: 'buenosaires', name: 'Buenos Aires', flag: '🇦🇷', lat: -34.604, lon: -58.382 },
   { id: 'capetown', name: 'Città del Capo', flag: '🇿🇦', lat: -33.925, lon: 18.424 },
 ];
+// le capitali UE (solo il centro) che non sono già nell'elenco
+for (const [id, c] of Object.entries(CAPITALS)) if (!CITIES.some((x) => x.id === id)) CITIES.push({ id, name: c.name, flag: c.flag, lat: c.origin[0], lon: c.origin[1] });
 for (const c of CITIES) c.ready = c.id === 'milano';
 // controlla quali città hanno i dati pronti (la cartella della mappa esiste)
 async function checkReady() {

@@ -252,3 +252,4 @@ export function makeSidecar(color) {
 }
 
 export const CLASSIC_BUILDERS = { cinquino: makeCinquino, motocarro: makeMotocarro, pulmino: makePulmino, fuoristrada: makeFuoristrada, vespa: makeScooterVintage, taxiny: makeTaxiNY, mini: makeMiniInglese, cabrio50: makeCabrio50, cuneo: makeCuneo, sidecar: makeSidecar };
+export { mat, add, B, blob, side, roundLight, wheel, whitewall, finish, DARK, GLASS, CHROME, LIGHT, WHITE, TAN, WOOD };

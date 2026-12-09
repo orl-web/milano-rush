@@ -4,6 +4,7 @@ import * as THREE from 'three';
 const SAFE_TEX = typeof navigator !== 'undefined' && (navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search));
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CLASSIC_BUILDERS } from './classics.js';
+import { buildWorldCar } from './worldcars.js';
 
 const lambert = (color, extra = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; return m; };
@@ -389,6 +390,7 @@ export function makeStartMarker(num, discovered) {
 export function makeVehicleMesh(mode, desc = {}, color) {
   if (mode === 'foot') return makePerson(color);
   if (desc.classic && CLASSIC_BUILDERS[desc.classic]) return CLASSIC_BUILDERS[desc.classic](color); // mezzi classici ispirati a veicoli reali
+  if (desc.world) { const w = buildWorldCar(desc.world, color); if (w) return w; } // auto famose dei paesi europei
   const k = desc.kind || mode;
   if (k === 'car') {
     const g = makeCar(color, { length: desc.length, width: desc.width, height: desc.height, van: desc.van, stripe: desc.stripe || desc.sport ? 0xffffff : undefined });

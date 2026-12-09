@@ -1,6 +1,9 @@
 // Schermate Garage (modelli e potenziamenti) e Traguardi.
 import { MODELS, UPGRADES, ACHIEVEMENTS, CLASS_NAMES, buildProfile, xpForLevel } from './progression.js';
 import { VEHICLES } from './config.js';
+import { COUNTRY_CARS } from './worldcars.js';
+
+let country = 'all'; // filtro del garage per le auto: 'all' oppure il codice del paese
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const ICON = { car: '🚗', moto: '🏍️', onewheel: '🛹' };
@@ -21,7 +24,7 @@ export function profileHeader(career) {
 export function renderGarage(el, career, tab, onChange) {
   const d = career.d;
   const tabs = Object.keys(MODELS).map((m) => `<button class="tab ${m === tab ? 'sel' : ''}" data-tab="${m}">${ICON[m]} ${CLASS_NAMES[m]}</button>`).join('');
-  const models = Object.entries(MODELS[tab]).map(([id, m]) => {
+  const card = ([id, m]) => {
     const own = career.owns(tab, id), sel = d.sel[tab] === id, p = buildProfile(tab, id, d.upg[tab]);
     const locked = career.level < m.level;
     const btn = sel ? '<button disabled>In uso</button>'
@@ -29,7 +32,15 @@ export function renderGarage(el, career, tab, onChange) {
       : locked ? `<button disabled>🔒 Livello ${m.level}</button>`
       : `<button data-buy="${id}" ${d.coins < m.price ? 'disabled' : ''}>Compra 💰 ${m.price}</button>`;
     return `<div class="card ${sel ? 'sel' : ''}"><h4>${esc(m.name)}</h4><p>${esc(m.desc)}</p>${bars(tab, p)}<div class="kmh">${Math.round(p.maxSpeed * 3.6)} km/h · ${Math.round(p.hp)} pv</div>${btn}</div>`;
-  }).join('');
+  };
+  // auto: si possono vedere per paese (5 popolari + 5 di lusso per chi le produce, le più diffuse per gli altri)
+  const cc = tab === 'car' && country !== 'all' ? COUNTRY_CARS[country] : null;
+  const pick = (ids) => ids.filter((id) => MODELS.car[id]).map((id) => card([id, MODELS.car[id]])).join('');
+  const models = cc
+    ? `<h4 class="ctier">Le più famose</h4><div class="cards">${pick(cc.pop)}</div>${cc.lux ? `<h4 class="ctier">Lusso</h4><div class="cards">${pick(cc.lux)}</div>` : ''}`
+    : `<div class="cards">${Object.entries(MODELS[tab]).map(card).join('')}</div>`;
+  const opts = Object.entries(COUNTRY_CARS).map(([k, c]) => `<option value="${k}" ${k === country ? 'selected' : ''}>${c.flag} ${c.name}${c.lux ? '' : ' (le più diffuse)'}</option>`).join('');
+  const filter = tab === 'car' ? `<label class="cfilter">Paese <select data-country><option value="all">Tutte le auto</option>${opts}</select></label>` : '';
   const ups = UPGRADES.map((u) => {
     const l = career.upgLevel(tab, u.id);
     const pips = [0, 1, 2].map((i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
@@ -38,8 +49,10 @@ export function renderGarage(el, career, tab, onChange) {
   }).join('');
   el.innerHTML = `<div class="g-head"><h2>Garage</h2><div class="profile">${profileHeader(career)}</div><button data-close>Chiudi</button></div>
     <div class="tabs">${tabs}</div>
-    <h3>Modelli</h3><div class="cards">${models}</div>
+    <h3>Modelli ${filter}</h3>${models}
     <h3>Potenziamenti ${CLASS_NAMES[tab]} <small class="hint">valgono per tutti i modelli di questo tipo</small></h3><div class="ups">${ups}</div>`;
+  const cs = el.querySelector('[data-country]');
+  if (cs) cs.onchange = () => { country = cs.value; renderGarage(el, career, tab, onChange); };
   el.onclick = (e) => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.close !== undefined) return onChange('close');

@@ -1,4 +1,5 @@
 // Costanti di gioco condivise.
+import { CAPITALS } from './capitals.js';
 
 // ---- città: ognuna ha la sua origine (il punto 0,0 della mappa) e la sua cartella di dati ----
 // La città scelta sul mappamondo si ricorda in 'milanorush-city' (separata dal salvataggio dei progressi);
@@ -8,6 +9,8 @@ export const CITIES = {
   barcellona: { name: 'Barcellona', origin: { lat: 41.3874, lon: 2.1686 }, base: 'map/barcellona/' },
   newyork: { name: 'New York', origin: { lat: 40.758, lon: -73.9855 }, base: 'map/newyork/' },
 };
+// capitali UE: solo il centro (vedi capitals.js)
+for (const [id, c] of Object.entries(CAPITALS)) CITIES[id] = { name: c.name, origin: { lat: c.origin[0], lon: c.origin[1] }, base: `map/${id}/`, capital: true };
 let savedCity = 'milano';
 try { savedCity = localStorage.getItem('milanorush-city') || 'milano'; } catch { /* niente memoria: si resta a Milano */ }
 export const CITY = CITIES[savedCity] ? savedCity : 'milano';
@@ -105,6 +108,7 @@ const CITY_RACES = {
     { id: 'nyc-prospect-times', name: 'Prospect Park → Times Square', desc: 'Da Brooklyn a Manhattan attraversando l\'East River', start: [40.6602, -73.9690], end: [40.7580, -73.9855] },
   ],
 };
+for (const [id, c] of Object.entries(CAPITALS)) CITY_RACES[id] = c.races.map(([name, desc, start, end], i) => ({ id: `${id}-${i + 1}`, name, desc, start, end }));
 export const RACES = CITY === 'milano' ? MILANO_RACES : CITY_RACES[CITY];
 
 export const VIEW = { loadRadius: 2, keepRadius: 3, fog: [260, 900] };

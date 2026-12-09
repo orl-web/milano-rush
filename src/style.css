@@ -298,3 +298,7 @@ body.gyro .tgroup button.steer { display: none; }
   .tgroup button.pedal small { font-size: 8px; }
   .tgroup button.fire { font-size: 22px; }
 }
+/* garage: filtro per paese */
+.cfilter { font-size: 13px; font-weight: 600; margin-left: 10px; text-transform: none; letter-spacing: 0; }
+.cfilter select { margin-left: 6px; }
+h4.ctier { margin: 10px 0 6px; font-size: 13px; opacity: .8; text-transform: uppercase; letter-spacing: 1px; }

@@ -12,6 +12,7 @@
 // le altre città data/<id>/raw, data/<id>/parts, public/map/<id>/.
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CAPITALS, capitalBox } from '../src/capitals.js';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -43,6 +44,11 @@ export const CITIES = {
   },
 };
 
+// Capitali UE: solo il centro (7 × 7 km), scaricato da Overpass a pezzi (tools/fetch-overpass.mjs) invece che da un estratto PBF
+for (const [id, c] of Object.entries(CAPITALS)) {
+  CITIES[id] = { name: c.name, overpass: true, origin: { lat: c.origin[0], lon: c.origin[1] }, inner: capitalBox(c), outer: null, grid: 3 };
+}
+
 // Legge "--city <id>" (anche "--city=<id>") e restituisce la città e gli altri argomenti
 export function parseArgs(argv = process.argv.slice(2)) {
   let id = 'milano'; const rest = []; const dirs = {};
@@ -65,7 +71,7 @@ const base = CITIES[id];
 const isMilano = id === 'milano';
 export const CITY = {
   id, ...base,
-  pbfPath: join(ROOT, base.pbf),
+  pbfPath: base.pbf ? join(ROOT, base.pbf) : null,
   rawDir: isMilano ? join(ROOT, 'data', 'raw') : join(ROOT, 'data', id, 'raw'),
   partsDir: dirs.parts ? dirs.parts : isMilano ? join(ROOT, 'data', 'parts') : join(ROOT, 'data', id, 'parts'),
   outDir: dirs.out ? dirs.out : isMilano ? join(ROOT, 'public', 'map') : join(ROOT, 'public', 'map', id),
