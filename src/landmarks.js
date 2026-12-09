@@ -4,13 +4,14 @@
 // Sono sempre in scena (non dipendono dai chunk), così si vedono da lontano come punti di riferimento.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CITY } from './config.js';
+import { CITY, project } from './config.js';
+import { capitalLandmarks } from './capitalmarks.js';
 
 const D = Math.PI / 180;
 const MARBLE = 0xf0e6dc, MARBLE2 = 0xe2d6c8, BRICK = 0xb0603c, BRICK2 = 0x9a5233, STONE = 0xcfc2ab, ROOF = 0x7c6a5c, DARK = 0x3a3a3a, BRONZE = 0x4f6b55, CREAM = 0xeadfc6;
 
 // ---- kit di costruzione: raccoglie pezzi e li unisce in una mesh ----
-class Kit {
+export class Kit {
   constructor() { this.parts = []; this.glass = []; this.m = new THREE.Matrix4(); this.e = new THREE.Euler(); this.q = new THREE.Quaternion(); this.c = new THREE.Color(); }
   put(geo, color, x, y, z, ry = 0, glass = false, rx = 0, rz = 0) {
     let g = geo.index ? geo.toNonIndexed() : geo;
@@ -428,5 +429,5 @@ export class Landmarks {
     }
   }
 }
-// i monumenti modellati sono di Milano: nelle altre città per ora non ce ne sono
-export const LANDMARKS = CITY === 'milano' ? LIST : [];
+// Milano ha i suoi monumenti; le capitali UE i loro (capitalmarks.js); le altre città per ora nessuno
+export const LANDMARKS = CITY === 'milano' ? LIST : capitalLandmarks(CITY, project);

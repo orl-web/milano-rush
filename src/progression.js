@@ -1,6 +1,7 @@
 // Progressione: modelli di veicolo, potenziamenti, monete/esperienza/livelli e traguardi.
 import { VEHICLES, hitCircles } from './config.js';
 import { worldModels } from './worldcars.js';
+import { ODD_MODELS } from './oddities.js';
 
 // ---- modelli: ogni tipo di mezzo ha più versioni, con statistiche e aspetto diversi ----
 // 'mesh' descrive come costruire il modello (vedi assets.makeVehicleMesh)
@@ -49,6 +50,8 @@ export const MODELS = {
 };
 // auto famose dei paesi europei (vedi worldcars.js), in coda alle auto
 Object.assign(MODELS.car, worldModels());
+// mezzi stravaganti ma veri (vedi oddities.js)
+for (const [cls, list] of Object.entries(ODD_MODELS)) Object.assign(MODELS[cls], list);
 export const DEFAULT_SEL = { car: 'berlina', moto: 'naked', onewheel: 'onewheel' };
 export const CLASS_NAMES = { car: 'Auto', moto: 'Moto', onewheel: 'Leggeri' };
 
