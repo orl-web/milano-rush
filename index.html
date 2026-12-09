@@ -40,8 +40,8 @@
   <div id="touch" class="hidden">
     <div id="touch-top"><button data-a="pause" aria-label="Pausa">⏸</button><button data-a="map" aria-label="Mappa">🗺️</button><button data-a="cam" aria-label="Camera">🎥</button><button data-a="reset" aria-label="Rimettiti in strada">↺</button><button id="t-abandon" data-a="abandon" aria-label="Scendi dal mezzo">🚶</button></div>
     <button id="t-go" data-a="go" class="hidden">▶ Gara</button>
-    <div class="tgroup left"><button data-k="left" aria-label="Sinistra">◀</button><button data-k="right" aria-label="Destra">▶</button></div>
-    <div class="tgroup right"><button id="t-fire" data-k="fire" class="fire" aria-label="Drift o spara">DRIFT</button><button data-k="brake" aria-label="Freno">▼</button><button data-k="gas" class="gas" aria-label="Gas">▲</button></div>
+    <div class="tgroup left"><button data-k="left" class="steer" aria-label="Sinistra">◀</button><button data-k="right" class="steer" aria-label="Destra">▶</button></div>
+    <div class="tgroup right"><button id="t-fire" data-k="fire" class="fire hidden" aria-label="Spara">✹</button><button id="t-brake" data-k="brake" class="pedal brake" aria-label="Freno, in curva fa driftare"><b>FRENO</b><small>in curva: drift</small></button><button data-k="gas" class="pedal gas" aria-label="Gas"><b>GAS</b></button></div>
   </div>
   <div id="gp-note"></div>
 
@@ -68,6 +68,7 @@
         <label>Traffico <select id="opt-traffic"><option value="0.4">Leggero</option><option value="1" selected>Normale</option><option value="1.6">Caos</option></select></label>
         <label>Ora <select id="opt-hour"><option value="now" selected>Adesso</option><option value="8">8:00 punta</option><option value="13">13:00</option><option value="18.5">18:30 tramonto</option><option value="23">23:00 notte</option></select></label>
         <label>Grafica <select id="opt-quality"><option value="auto" selected>Automatica</option><option value="0">Alta</option><option value="1">Media</option><option value="2">Bassa</option></select></label>
+        <label class="touch-only">Sterzo <select id="opt-steer"><option value="btn" selected>Pulsanti ◀ ▶</option><option value="gyro">Inclina il telefono</option></select></label>
         <label>Ombre <select id="opt-shadows"><option value="1" selected>Sì</option><option value="0">No</option></select></label>
       </div>
       <div id="players-ctrl" class="row players-ctrl hidden"></div></details>

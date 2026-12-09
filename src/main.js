@@ -384,7 +384,7 @@ for (const b of document.querySelectorAll('#touch button[data-k]')) {
 let pausedFrom = 'race';
 function togglePause(on) {
   if (on) { pausedFrom = S.phase; S.phase = 'paused'; show('pause'); }
-  else { S.phase = pausedFrom; show('pause', false); }
+  else { S.phase = pausedFrom; show('pause', false); gyro.calib = true; }
 }
 function toggleMap(on) {
   if (!cityMap) return;
@@ -395,8 +395,45 @@ function toggleMap(on) {
 function startMarkerRace() { if (S.free && S.phase === 'race' && S.nearMarker) { S.race = S.nearMarker; startRace(); } }
 const IS_TOUCH = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || new URLSearchParams(location.search).has('touch'); // ?touch per provare i comandi touch dal computer
 if (IS_TOUCH) document.body.classList.add('touch');
+// ---- sterzo col giroscopio: si legge la gravità nel piano dello schermo e si confronta con la posizione "dritta" ----
+// La posizione dritta si prende al via (conto alla rovescia), alla ripresa dalla pausa e la prima volta che si usa.
+const gyro = { steer: 0, calib: true, n: null, ok: false };
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity; if (!a || a.x == null) return;
+  const m = Math.hypot(a.x, a.y); if (m < 2) return; // telefono quasi sdraiato: si tiene l'ultimo valore
+  const cx = a.x / m, cy = a.y / m; gyro.ok = true;
+  if (gyro.calib || !gyro.n) { gyro.n = [cx, cy]; gyro.calib = false; }
+  const [nx, ny] = gyro.n;
+  const ang = Math.atan2(nx * cy - ny * cx, nx * cx + ny * cy); // angolo con segno rispetto alla posizione dritta
+  const dz = 0.05, full = 0.38; // zona morta ~3°, sterzo pieno a ~22°
+  const v = Math.abs(ang) < dz ? 0 : Math.sign(ang) * Math.min(1, (Math.abs(ang) - dz) / (full - dz));
+  gyro.steer += (v - gyro.steer) * 0.5;
+}
+let motionOn = false;
+function enableGyro() {
+  if (motionOn) return;
+  const start = () => { if (!motionOn) { motionOn = true; window.addEventListener('devicemotion', onMotion); } };
+  const DM = window.DeviceMotionEvent;
+  if (DM && typeof DM.requestPermission === 'function') DM.requestPermission().then((r) => { if (r === 'granted') start(); else { toastAny('Sensori di movimento non disponibili: uso i pulsanti ◀ ▶'); $('opt-steer').value = 'btn'; setSteerMode('btn'); } }).catch(() => { /* serve un tocco: si riprova al prossimo */ }); // iPhone: serve un tocco
+  else start();
+}
+function setSteerMode(m) {
+  S.steerMode = m === 'gyro' ? 'gyro' : 'btn';
+  try { localStorage.setItem('milanorush-steer', S.steerMode); } catch { /* ignora */ }
+  document.body.classList.toggle('gyro', S.steerMode === 'gyro');
+  // col giroscopio il freno va a sinistra (pollice sinistro) e il gas a destra
+  const brake = $('t-brake'); (S.steerMode === 'gyro' ? document.querySelector('.tgroup.left') : document.querySelector('.tgroup.right')).prepend(brake);
+  if (S.steerMode === 'gyro') { gyro.calib = true; enableGyro(); }
+}
+{
+  let m = 'btn'; try { m = localStorage.getItem('milanorush-steer') || 'btn'; } catch { /* ignora */ }
+  $('opt-steer').value = m === 'gyro' ? 'gyro' : 'btn';
+  $('opt-steer').addEventListener('change', (e) => setSteerMode(e.target.value));
+  setSteerMode(m);
+}
 // telefono: schermo intero (senza barra del browser) al primo tocco su comandi o pulsanti
 function goFullscreen() {
+  if (S.steerMode === 'gyro' && !motionOn) enableGyro(); // iPhone: il permesso dei sensori si chiede dopo un tocco
   if (!IS_TOUCH || document.fullscreenElement || !document.fullscreenEnabled || window.matchMedia('(display-mode: fullscreen)').matches) return;
   document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
 }
@@ -482,22 +519,31 @@ function readHumanInput(p, i) {
     fire = any(d.fire); sprint = any(d.sprint);
   }
   // il touch va sempre al giocatore 1
-  if (i === 0) { thr = Math.max(thr, touch.gas ? 1 : 0); brk = Math.max(brk, touch.brake ? 1 : 0); steer = steer || ((touch.right ? 1 : 0) - (touch.left ? 1 : 0)); fire = fire || !!touch.fire; sprint = sprint || !!touch.gas; }
+  let hb = p.mode !== 'foot' && fire;
+  if (i === 0 && IS_TOUCH) { const t = touchInput(p); thr = Math.max(thr, t.thr); brk = Math.max(brk, t.brk); steer = steer || t.steer; hb = hb || t.hb; fire = fire || t.fire; sprint = sprint || t.sprint; }
   c.throttle = thr; c.brake = brk; c.steer = steer; c.sprint = sprint;
-  c.handbrake = p.mode !== 'foot' && fire; c.fire = p.mode === 'foot' && fire;
+  c.handbrake = hb; c.fire = p.mode === 'foot' && fire;
 }
 function readPlayerInput(p) {
   const c = p.ctrl;
   const solo = !(S.humans > 1); // con più giocatori le frecce sono del giocatore 2
-  const up = keys.has('KeyW') || (solo && keys.has('ArrowUp')) || touch.gas, down = keys.has('KeyS') || (solo && keys.has('ArrowDown')) || touch.brake;
-  const left = keys.has('KeyA') || (solo && keys.has('ArrowLeft')) || touch.left, right = keys.has('KeyD') || (solo && keys.has('ArrowRight')) || touch.right;
-  const space = keys.has('Space') || touch.fire;
-  const g = gp.state;
+  const up = keys.has('KeyW') || (solo && keys.has('ArrowUp')), down = keys.has('KeyS') || (solo && keys.has('ArrowDown'));
+  const left = keys.has('KeyA') || (solo && keys.has('ArrowLeft')), right = keys.has('KeyD') || (solo && keys.has('ArrowRight'));
+  const space = keys.has('Space');
+  const g = gp.state, t = IS_TOUCH ? touchInput(p) : { thr: 0, brk: 0, steer: 0, hb: false, fire: false, sprint: false };
   const ks = (right ? 1 : 0) - (left ? 1 : 0);
-  c.throttle = Math.max(up ? 1 : 0, g.throttle); c.brake = Math.max(down ? 1 : 0, g.brake); c.steer = ks || g.steer;
-  c.sprint = keys.has('ShiftLeft') || (solo && keys.has('ShiftRight')) || !!touch.gas || g.sprint;
-  c.handbrake = p.mode !== 'foot' && (space || g.handbrake);
-  c.fire = p.mode === 'foot' && (space || keys.has('KeyF') || g.handbrake);
+  c.throttle = Math.max(up ? 1 : 0, g.throttle, t.thr); c.brake = Math.max(down ? 1 : 0, g.brake, t.brk); c.steer = ks || g.steer || t.steer;
+  c.sprint = keys.has('ShiftLeft') || (solo && keys.has('ShiftRight')) || g.sprint || t.sprint;
+  c.handbrake = p.mode !== 'foot' && (space || g.handbrake || t.hb);
+  c.fire = p.mode === 'foot' && (space || keys.has('KeyF') || g.handbrake || t.fire);
+}
+// telefono: pedali gas/freno e sterzo a pulsanti o inclinando il telefono.
+// Il freno è anche il drift: frenando in curva sopra i 25 km/h la coda scivola (poi gas = turbo), da fermi o dritti frena e fa retromarcia.
+function touchInput(p) {
+  const steer = S.steerMode === 'gyro' ? gyro.steer : (touch.right ? 1 : 0) - (touch.left ? 1 : 0);
+  const sp = p.speed, foot = p.mode === 'foot';
+  const drift = !foot && !!touch.brake && sp > 7 && Math.abs(steer) > 0.3;
+  return { thr: touch.gas ? 1 : 0, brk: touch.brake ? (drift ? 0.25 : 1) : 0, steer, hb: drift, fire: foot && !!touch.fire, sprint: !!touch.gas };
 }
 // scendi dal mezzo e prosegui a piedi (perdi questo mezzo e i successivi)
 function abandonVehicle(p = S.player) {
@@ -1043,8 +1089,8 @@ function tick(dt, now) {
     const racing = S.phase === 'race' || S.phase === 'finished';
     if (S.phase === 'race') { S.time += dt; for (let i = 0; i < S.humans; i++) readHumanInput(S.racers[i], i); }
     Racer.viewer = p;
-    if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').textContent = p.mode === 'foot' ? '✹' : 'DRIFT'; $('t-fire').style.fontSize = p.mode === 'foot' ? '28px' : ''; $('t-abandon').style.visibility = p.mode === 'foot' ? 'hidden' : ''; }
-    else if (S.phase === 'countdown') { p.ctrl.throttle = p.ctrl.brake = p.ctrl.steer = 0; }
+    if (IS_TOUCH && S.fireLbl !== p.mode) { S.fireLbl = p.mode; $('t-fire').classList.toggle('hidden', p.mode !== 'foot'); $('t-abandon').style.visibility = p.mode === 'foot' ? 'hidden' : ''; }
+    else if (S.phase === 'countdown') { p.ctrl.throttle = p.ctrl.brake = p.ctrl.steer = 0; gyro.calib = true; }
     if (S.phase === 'finished') for (let i = 0; i < S.humans; i++) if (!S.racers[i].finished) S.racers[i].ctrl.throttle = 0;
     const all = bodies();
     const sub = 2, h = dt / sub;
