@@ -592,7 +592,7 @@ export const CAPITAL_MARKS = {
   ],
   bucarest: [['parlamentobuc', 'Palazzo del Parlamento', [44.42750, 26.08750], /palatul parlamentului|casa poporului/i, 'palatulParlamentului', [270, 240], 0, true, { rot: 180 }]],
   bratislava: [
-    ['castellobratislava', 'Castello', [48.14210, 17.10000], /hrad/i, 'castelloBratislava', [85, 64], 0],
+    ['castellobratislava', 'Castello', [48.14210, 17.10000], /bratislavsk. hrad/i, 'castelloBratislava', [85, 64], 0],
     ['ufo', 'Torre UFO', [48.13780, 17.10480], /ufo/i, 'ufo', null, 0, false],
   ],
   lubiana: [

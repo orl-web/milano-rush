@@ -49,7 +49,7 @@ export const CAPITALS = {
     ['Reichstag → Checkpoint Charlie', 'Dal parlamento al vecchio confine', [52.5179, 13.3761], [52.5075, 13.3904]],
     ['Colonna della Vittoria → Isola dei Musei', 'Attraverso il Tiergarten', [52.5142, 13.3501], [52.5169, 13.4019]]] },
   atene: { name: 'Atene', flag: '🇬🇷', country: 'gr', origin: [37.9755, 23.7348], races: [
-    ['Acropoli → Stadio Panatenaico', 'Dal Partenone allo stadio di marmo', [37.9706, 23.7257], [37.9682, 23.7411]],
+    ['Acropoli → Stadio Panatenaico', 'Dal Partenone allo stadio di marmo', [37.9706, 23.7257], [37.9699, 23.7396]],
     ['Omonia → Licabetto', 'Su per Kolonaki', [37.9842, 23.7281], [37.9800, 23.7430]],
     ['Ceramico → Megaron', 'Tutto il centro da ovest a est', [37.9780, 23.7180], [37.9760, 23.7530]]] },
   budapest: { name: 'Budapest', flag: '🇭🇺', country: 'hu', origin: [47.4963, 19.0505], races: [
@@ -81,7 +81,7 @@ export const CAPITALS = {
     ['Floriana → Sliema', 'Attorno al porto di Marsamxett', [35.8930, 14.5060], [35.9100, 14.5040]],
     ['Barrakka → Birgu', 'Attorno al Grand Harbour', [35.8945, 14.5125], [35.8880, 14.5220]]] },
   amsterdam: { name: 'Amsterdam', flag: '🇳🇱', country: 'nl', origin: [52.3731, 4.8926], races: [
-    ['Centraal → Rijksmuseum', 'Tra i canali', [52.3794, 4.9003], [52.3600, 4.8849]],
+    ['Centraal → Rijksmuseum', 'Tra i canali', [52.3796, 4.9005], [52.3578, 4.8822]],
     ['Casa di Anna Frank → Vondelpark', 'Dal Prinsengracht al parco', [52.3752, 4.8840], [52.3580, 4.8686]],
     ['Westerpark → Oosterpark', 'Da un parco all\'altro', [52.3870, 4.8760], [52.3600, 4.9200]]] },
   varsavia: { name: 'Varsavia', flag: '🇵🇱', country: 'pl', origin: [52.2318, 21.0060], races: [
@@ -105,12 +105,12 @@ export const CAPITALS = {
     ['Trnovo → BTC', 'Da sud fino alla città dello shopping', [46.0430, 14.5020], [46.0660, 14.5400]],
     ['Metelkova → Rožnik', 'Da est a ovest', [46.0570, 14.5160], [46.0530, 14.4800]]] },
   madrid: { name: 'Madrid', flag: '🇪🇸', country: 'es', origin: [40.4169, -3.7035], races: [
-    ['Palazzo Reale → Puerta de Alcalá', 'Dal palazzo al Retiro', [40.4171, -3.7143], [40.4199, -3.6882]],
+    ['Palazzo Reale → Puerta de Alcalá', 'Dal palazzo al Retiro', [40.4170, -3.7136], [40.4199, -3.6882]],
     ['Cibeles → Tempio di Debod', 'Lungo la Gran Vía', [40.4193, -3.6930], [40.4240, -3.7178]],
     ['Atocha → Plaza de España', 'Da sud a nord-ovest', [40.4066, -3.6900], [40.4234, -3.7122]]] },
   stoccolma: { name: 'Stoccolma', flag: '🇸🇪', country: 'se', origin: [59.3260, 18.0700], races: [
     ['Palazzo Reale → Museo Vasa', 'Da Gamla stan a Djurgården', [59.3268, 18.0717], [59.3280, 18.0914]],
-    ['Municipio → Fotografiska', 'Da Kungsholmen a Södermalm', [59.3269, 18.0543], [59.3176, 18.0857]],
+    ['Municipio → Fotografiska', 'Da Kungsholmen a Södermalm', [59.3268, 18.0543], [59.3176, 18.0857]],
     ['Stazione Centrale → Karlaplan', 'Fino a Östermalm', [59.3300, 18.0590], [59.3390, 18.0900]]] },
 };
 
