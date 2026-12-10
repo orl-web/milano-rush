@@ -1,6 +1,6 @@
 // Schermate Garage (modelli e potenziamenti) e Traguardi.
 import { MODELS, UPGRADES, ACHIEVEMENTS, CLASS_NAMES, buildProfile, xpForLevel } from './progression.js';
-import { VEHICLES } from './config.js';
+import { VEHICLES, TEST_ALL } from './config.js';
 import { COUNTRY_CARS } from './worldcars.js';
 
 let country = 'all'; // filtro del garage per le auto: 'all' oppure il codice del paese
@@ -26,7 +26,7 @@ export function renderGarage(el, career, tab, onChange) {
   const tabs = Object.keys(MODELS).map((m) => `<button class="tab ${m === tab ? 'sel' : ''}" data-tab="${m}">${ICON[m]} ${CLASS_NAMES[m]}</button>`).join('');
   const card = ([id, m]) => {
     const own = career.owns(tab, id), sel = d.sel[tab] === id, p = buildProfile(tab, id, d.upg[tab]);
-    const locked = career.level < m.level;
+    const locked = !TEST_ALL && career.level < m.level;
     const btn = sel ? '<button disabled>In uso</button>'
       : own ? `<button data-select="${id}">Usa</button>`
       : locked ? `<button disabled>🔒 Livello ${m.level}</button>`

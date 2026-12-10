@@ -1,6 +1,6 @@
 // Mappa della città: strade vere, gare sbloccate e nebbia sulle zone non ancora scoperte.
 // Il progresso (gare sbloccate, record, zone scoperte) resta salvato nel browser.
-import { RACES, project, CITY } from './config.js';
+import { RACES, project, CITY, TEST_ALL } from './config.js';
 import { LANDMARKS } from './landmarks.js';
 
 const KEY = 'milanorush-progress-v1';
@@ -22,7 +22,7 @@ export class Progress {
     this.dirty = false;
   }
   // carriera e nebbia sono di Milano: nelle altre città tutte le gare sono aperte e non si sblocca niente
-  isUnlocked(id) { return CITY !== 'milano' || this.data.unlocked.includes(id); }
+  isUnlocked(id) { return TEST_ALL || CITY !== 'milano' || this.data.unlocked.includes(id); }
   unlock(id) { if (CITY !== 'milano') return false; if (!this.isUnlocked(id)) { this.data.unlocked.push(id); this.save(); return true; } return false; }
   setBest(id, t) { if (!this.data.best[id] || t < this.data.best[id]) { this.data.best[id] = t; this.save(); return true; } return false; }
   save() {

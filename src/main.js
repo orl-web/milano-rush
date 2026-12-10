@@ -1127,6 +1127,8 @@ function tick(dt, now) {
           gp.rumble(0.2 * ev.tier, 0.5, 150 + 100 * ev.tier);
         }
         if (ev.type === 'abandon') spark(r.x, r.z, 6, 0xcccccc);
+        if (ev.type === 'splash') spark(r.x, r.z, 14, 0x6ab8ff);
+        if (ev.type === 'sunk' && r === p) { toast(ev.to === ev.from ? 'Finito in acqua! Si riparte dalla strada' : 'Finito in acqua! Si riparte dalla strada con il mezzo successivo', 3); updateChainHud(); gp.rumble(0.8, 0.8, 400); }
         if (ev.type === 'warp') spark(r.x, r.z, 10, 0x29d3ff);
         if (ev.type === 'driftfail' && r === p) driftMsg('Drift perso!', 0);
         if (ev.type === 'crash' && r === p) gp.rumble(Math.min(1, ev.impact / 25), Math.min(1, ev.impact / 18), 180);
@@ -1152,6 +1154,7 @@ function tick(dt, now) {
     // schermo diviso: traffico, tram, parcheggi, selettori e insidie seguono tutti i giocatori, non solo il primo
     const anchors = S.humans > 1 ? S.racers.slice(0, S.humans).map((q) => ({ x: q.x, z: q.z })) : null;
     for (const sys of [traffic, trams, pads, parking, roadFx, signals]) sys.anchors = anchors;
+    parking.avoid = S.racers; // niente auto parcheggiate che compaiono addosso a chi corre
     parking.update(dt, p.x, p.z);
     traffic.update(dt, p.x, p.z, all);
     trams.update(dt, p.x, p.z, all);

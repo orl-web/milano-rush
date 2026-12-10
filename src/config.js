@@ -14,6 +14,8 @@ for (const [id, c] of Object.entries(CAPITALS)) CITIES[id] = { name: c.name, ori
 let savedCity = 'milano';
 try { savedCity = localStorage.getItem('milanorush-city') || 'milano'; } catch { /* niente memoria: si resta a Milano */ }
 export const CITY = CITIES[savedCity] ? savedCity : 'milano';
+// PROVE: true = tutti i mezzi del garage e tutte le gare sbloccati (senza toccare i salvataggi). Rimettere false prima del lancio.
+export const TEST_ALL = true;
 export const CITY_INFO = CITIES[CITY];
 export const MAP_BASE = CITY_INFO.base;
 export function chooseCity(id) {

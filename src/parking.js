@@ -88,6 +88,7 @@ export class ParkedRows {
         // posto libero da palazzi, muri, alberi e altre strade (non dentro gli incroci), lontano dalla griglia di partenza
         if (this.keep && this.keep.some((k) => Math.hypot(k.x - x, k.z - z) < 45)) continue;
         if (!this.world.clearSpot(x, z, 1.0)) continue;
+        if (this.avoid && this.avoid.some((r) => Math.hypot(r.x - x, r.z - z) < 8)) continue;
         const sf = this.world.surface(x - dz * side * 0.9, z + dx * side * 0.9);
         if (sf.road && sf.cls !== this.graph.cls(e)) continue;
         const h = Math.atan2(dx, -dz) + (this.rnd() < 0.5 ? 0 : Math.PI);

@@ -1,5 +1,5 @@
 // Progressione: modelli di veicolo, potenziamenti, monete/esperienza/livelli e traguardi.
-import { VEHICLES, hitCircles } from './config.js';
+import { VEHICLES, hitCircles, TEST_ALL } from './config.js';
 import { worldModels } from './worldcars.js';
 import { ODD_MODELS } from './oddities.js';
 
@@ -141,7 +141,7 @@ export class Career {
   max(k, v) { if (v > (this.d.stats[k] || 0)) this.d.stats[k] = v; }
   earn(coins, xp = coins) { this.d.coins += coins; const before = this.level; this.d.xp += xp; return this.level > before ? this.level : 0; }
   profile(mode) { return mode === 'foot' ? buildProfile('foot') : buildProfile(mode, this.d.sel[mode], this.d.upg[mode]); }
-  owns(mode, id) { return this.d.owned[mode].includes(id); }
+  owns(mode, id) { return TEST_ALL || this.d.owned[mode].includes(id); }
   buy(mode, id) {
     const m = MODELS[mode][id];
     if (this.owns(mode, id) || this.d.coins < m.price || this.level < m.level) return false;

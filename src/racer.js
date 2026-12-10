@@ -130,6 +130,15 @@ export class Racer {
     if (stunned) this.stun -= dt;
     const surf = this.world.surface(this.x, this.z);
     this.surf = surf;
+    if (surf.water && !(this.sinkT > 0) && !this.finished) { this.sinkT = 1.1; this.events.push({ type: 'splash' }); if (this.drifting) this.endDrift(false); }
+    if (this.sinkT > 0) {
+      this.sinkT -= dt;
+      this.vx *= Math.exp(-4 * dt); this.vz *= Math.exp(-4 * dt);
+      this.x += this.vx * dt; this.z += this.vz * dt;
+      if (this.sinkT <= 0) this.resurface();
+      this.syncMesh(dt);
+      return;
+    }
     // fondo stradale: velocità, aderenza e sterzo
     const S = SURFACES[surf.surf] || SURFACES[0];
     let mult = surf.road ? S.speed : surf.path ? p.path * S.speed : p.offroad;
@@ -253,8 +262,22 @@ export class Racer {
   // rimesso sulla strada più vicina (ultima risorsa)
   toRoad() {
     const n = this.graph && this.graph.nearest(this.x, this.z, this.prof.route || 'car', 500);
-    if (n) { this.x = n.x; this.z = n.z; }
+    if (n) {
+      this.x = n.x; this.z = n.z;
+      const p = this.graph.edgePoints(n.e), k = Math.min(n.k * 2, p.length - 4);
+      if (k >= 0) { const h = Math.atan2(p[k + 2] - p[k], -(p[k + 3] - p[k + 1])); this.h = Math.cos(h - this.h) < 0 ? h + Math.PI : h; }
+    }
     this.vx = this.vz = 0; this.markSafe();
+  }
+  // dopo essere affondati: mezzo successivo della catena (a piedi resta a piedi), sulla strada più vicina
+  resurface() {
+    const old = this.mode;
+    this.sinkT = 0;
+    if (this.chainIdx < this.chain.length - 1) { this.chainIdx++; this.wrecks++; }
+    this.setMode(this.mode);
+    this.toRoad();
+    this.invuln = 2;
+    this.events.push({ type: 'sunk', from: old, to: this.mode });
   }
   markSafe() { this.safe = { x: this.x, z: this.z, h: this.h }; }
   // a ogni passo: il mezzo ha attraversato il muro di un edificio (urto troppo forte, spinta di un rottame, cambio di mezzo)
@@ -307,6 +330,7 @@ export class Racer {
       if (this.mode === 'moto' || this.mode === 'onewheel') m.rotation.z = clamp(-this.ctrl.steer * sp / (this.mode === 'moto' ? 40 : 22), -0.5, 0.5);
       if (this.mode === 'onewheel') m.rotation.x = clamp((this.ctrl.throttle - this.ctrl.brake) * 0.08, -0.1, 0.1);
     }
+    if (this.sinkT > 0) { const s = 1 - this.sinkT / 1.1; m.position.y = -s * s * 2.6; m.rotation.x = s * 0.5; m.rotation.z = s * 0.3; }
     m.visible = !(this.invuln > 0 && Math.floor(this.invuln * 10) % 2 === 0);
   }
 
