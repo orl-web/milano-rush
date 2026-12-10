@@ -207,7 +207,44 @@ function makeRuotone(color) {
   return finish(g, tail, wheels, 3.1);
 }
 
-export const ODD_BUILDERS = { stretta: makeStretta, goccia: makeGoccia, bassa: makeBassa, divano: makeDivano, valigia: makeValigia, furgone: makeFurgone, camion: makeCamion, limousine: makeLimousine, micro: makeMicro, uovo: makeUovo, ruotone: makeRuotone };
+// la slitta di Babbo Natale: pattini al posto delle ruote, quattro renne (la prima col naso rosso che si illumina), il sacco dei regali
+function makeSlitta(color) {
+  const g = new THREE.Group(), red = mat(0xb81d24), gold = mat(0xd8a830), tail = tailMat(), wheels = [];
+  side(g, [[-1.2, 0.55], [-1.35, 1.0], [-1.0, 1.05], [0.9, 0.95], [1.25, 1.55], [1.45, 1.6], [1.3, 0.55]], 1.3, red); // cassa a ricciolo
+  B(g, 1.1, 0.08, 1.6, mat(0x3a1a12), 0, 1.0, 0.25); // sedile
+  for (const k of [-1, 1]) {
+    side(g, [[-1.7, 0.35], [-1.55, 0.12], [1.4, 0.08], [1.5, 0.12], [1.4, 0.16], [-1.5, 0.2], [-1.62, 0.38]], 0.07, gold, k * 0.6); // pattini
+    for (const z of [-0.8, 0.0, 0.8]) B(g, 0.05, 0.45, 0.05, gold, k * 0.6, 0.35, z);
+    B(g, 0.04, 0.06, 2.4, gold, k * 0.66, 1.02, 0.1); // filetto dorato
+    B(g, 0.1, 0.08, 0.04, tail, k * 0.5, 0.75, 1.31);
+  }
+  blob(g, 0.48, 0.5, 0.45, mat(0x8a5a2a), 0, 1.45, 0.95, 10); // sacco dei regali
+  for (const [x, z, c] of [[-0.25, 0.75, 0x2a8a3a], [0.3, 0.8, 0x2a5ab8], [0.05, 1.15, 0xe8c040]]) B(g, 0.3, 0.3, 0.3, mat(c), x, 1.95, z);
+  // Babbo Natale
+  const santa = makePerson(0xc8202a, true, true); santa.position.set(0, 0.5, 0.05); g.add(santa);
+  blob(g, 0.2, 0.22, 0.1, mat(0xf4f4f4), 0, 1.6, -0.18, 8); // barba
+  const hat = new THREE.ConeGeometry(0.18, 0.4, 8); add(g, hat, mat(0xc8202a), 0, 1.95, 0.02).rotation.x = 0.4;
+  blob(g, 0.07, 0.07, 0.07, mat(0xffffff), 0, 2.1, 0.12, 6);
+  // le renne, a coppie, legate con le redini
+  const brown = mat(0x7a5232), light = mat(0xc8a07a), antler = mat(0x5a3a22);
+  const reindeer = (x, z, rudolph) => {
+    blob(g, 0.24, 0.26, 0.55, brown, x, 1.0, z, 8); // corpo
+    for (const [dx, dz] of [[-0.12, -0.35], [0.12, -0.35], [-0.12, 0.35], [0.12, 0.35]]) B(g, 0.07, 0.75, 0.07, brown, x + dx, 0.4, z + dz);
+    const neck = B(g, 0.14, 0.45, 0.14, brown, x, 1.35, z - 0.45); neck.rotation.x = 0.5;
+    blob(g, 0.13, 0.13, 0.22, brown, x, 1.55, z - 0.65, 8); blob(g, 0.11, 0.08, 0.1, light, x, 1.0, z + 0.5, 6);
+    for (const s of [-1, 1]) { const a = B(g, 0.03, 0.35, 0.03, antler, x + s * 0.09, 1.8, z - 0.62); a.rotation.z = s * 0.4; B(g, 0.15, 0.03, 0.03, antler, x + s * 0.17, 1.86, z - 0.62); }
+    const nose = rudolph ? mat(0xff2020, { emissive: 0xff1010 }) : mat(0x222222);
+    add(g, new THREE.SphereGeometry(0.06, 8, 6), nose, x, 1.52, z - 0.88);
+    B(g, 0.3, 0.06, 0.1, red, x, 1.08, z - 0.15); // pettorale
+    for (let i = 0; i < 3; i++) add(g, new THREE.SphereGeometry(0.035, 6, 4), gold, x + (i - 1) * 0.1, 1.15, z - 0.22); // campanelli
+  };
+  for (const [i, z] of [[0, -2.4], [1, -3.9]]) for (const s of [-1, 1]) reindeer(s * 0.38, z, i === 1 && s === 1);
+  for (const s of [-1, 1]) { B(g, 0.03, 0.03, 3.4, mat(0x3a2a1a), s * 0.38, 1.05, -2.6); } // redini
+  for (const c of g.children) c.position.z += 1.6; // centrata tra le renne davanti e la coda della slitta
+  return finish(g, tail, wheels, 2.2);
+}
+
+export const ODD_BUILDERS = { slitta: makeSlitta, stretta: makeStretta, goccia: makeGoccia, bassa: makeBassa, divano: makeDivano, valigia: makeValigia, furgone: makeFurgone, camion: makeCamion, limousine: makeLimousine, micro: makeMicro, uovo: makeUovo, ruotone: makeRuotone };
 
 // schede di gioco: classe (car/moto/onewheel) e statistiche
 export const ODD_MODELS = {
@@ -220,6 +257,7 @@ export const ODD_MODELS = {
     uovo: { name: 'Auto a uovo', desc: 'Si entra dalla porta davanti col volante attaccato: piccola, tonda e simpatica', price: 450, level: 1, length: 2.29, width: 1.37, maxSpeed: 24, accel: 9.5, turn: 3.3, hp: 55, mass: 360, mesh: { odd: 'uovo' } },
     furgone: { name: 'Furgone dei traslochi', desc: 'Alto, lungo e pesante: in curva si inclina, ma sposta tutto quello che tocca', price: 1100, level: 2, length: 6.1, width: 2.15, maxSpeed: 27, accel: 9, turn: 1.75, hp: 220, mass: 3500, damageTaken: 0.6, camDist: 11.5, camHeight: 4.8, mesh: { odd: 'furgone' } },
     camion: { name: 'Camion col rimorchio', desc: 'Diciotto ruote e tredici metri: lentissimo, ma niente lo ferma', price: 2200, level: 4, length: 13.2, width: 2.55, maxSpeed: 25, accel: 6, turn: 1.25, hp: 600, mass: 18000, damageTaken: 0.35, grip: 7, camDist: 19, camHeight: 7.5, mesh: { odd: 'camion' } },
+    slitta: { name: 'Slitta di Natale', desc: 'Quattro renne, un sacco di regali e la renna col naso rosso davanti: scivola che è una meraviglia', price: 1225, level: 1, length: 6.2, width: 1.4, maxSpeed: 34, accel: 13, turn: 2.6, grip: 6.4, drift: 1.6, hp: 90, mass: 700, camDist: 10.5, camHeight: 4.2, mesh: { odd: 'slitta' } },
     limousine: { name: 'Limousine', desc: 'Otto metri e mezzo di lusso bianco: in rettilineo vola, agli incroci è un’impresa', price: 2400, level: 4, length: 8.5, width: 1.95, maxSpeed: 36, accel: 12, turn: 1.6, hp: 160, mass: 3200, camDist: 13, camHeight: 4.5, mesh: { odd: 'limousine' } },
   },
   moto: {

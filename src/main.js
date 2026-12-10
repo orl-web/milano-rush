@@ -22,6 +22,8 @@ import { Pads, B as PB, menuNav } from './gamepad.js';
 import { setupApp } from './app.js';
 import { Career, MODELS, buildProfile, raceRewards, levelFromXp } from './progression.js';
 import { renderGarage, renderAchievements, profileHeader } from './garage.js';
+import { CityLights, litWindowsTexture } from './citylights.js';
+import { Christmas, christmasActive } from './christmas.js';
 
 const $ = (id) => document.getElementById(id);
 const ICON = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v.icon]));
@@ -48,6 +50,7 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
+const cityLights = new CityLights(scene), christmas = new Christmas(scene);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x9d9a92 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -61,6 +64,8 @@ window.addEventListener('resize', resize); resize();
 const graph = new RoadGraph();
 const tramGraph = new RoadGraph();
 const world = new World(scene);
+// finestre accese di sera (la loro intensità la regola applyClock)
+Object.assign(world.mat.wall, { emissive: new THREE.Color(0xffffff), emissiveMap: litWindowsTexture(), emissiveIntensity: 0 }); world.mat.wall.needsUpdate = true;
 const traffic = new Traffic(scene, world, graph);
 const signals = new Signals(scene, graph);
 const trams = new Trams(scene, tramGraph, signals);
@@ -172,6 +177,10 @@ function buildMenu() {
   S.city = CITY; $('city-name').textContent = CITY_INFO.name;
   $('open-city').onclick = () => openGlobe(S.city, (c) => { if (c.id !== CITY) { $('city-name').textContent = c.name; chooseCity(c.id); } });
   // riassunto delle opzioni accanto al titolo della sezione richiusa
+  // Natale: la scelta si ricorda; cambiarla rifà luminarie e mercatini
+  try { S.xmasMode = localStorage.getItem('milanorush-xmas') || 'auto'; } catch { S.xmasMode = 'auto'; }
+  $('opt-xmas').value = S.xmasMode;
+  $('opt-xmas').addEventListener('change', () => { S.xmasMode = $('opt-xmas').value; try { localStorage.setItem('milanorush-xmas', S.xmasMode); } catch { /* ignora */ } if (graph.nE) christmas.init(graph, world, christmasActive(S.xmasMode)); });
   const optsSum = () => {
     const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
     const n = +$('opt-players').value;
@@ -204,6 +213,8 @@ setupApp(progress);
   try {
     await Promise.all([graph.load(MAP_BASE + 'graph.bin'), tramGraph.load(MAP_BASE + 'tram.bin'), world.init(MAP_BASE + 'index.json')]);
     landmarks.init(); // monumenti: prima di costruire i chunk, così al loro posto non compaiono gli edifici generici
+    cityLights.init(graph); // lampioni sospesi sopra le strade
+    christmas.init(graph, world, christmasActive(S.xmasMode)); // luminarie e mercatini
     await signals.load(MAP_BASE + 'signals.json');
     traffic.signals = signals;
     cityMap = new CityMap(graph, progress);
@@ -266,6 +277,10 @@ function applyClock(dt) {
   scene.background.copy(tmpC); scene.fog.color.copy(tmpC);
   sun.color.setHex(dusk > 0.3 ? 0xffc48a : 0xfff1dc);
   headLight.intensity = (1 - day) * 3.2;
+  // di sera: lampioni, finestre accese e luci di Natale
+  const night = Math.min(1, Math.max(0, (0.55 - day) / 0.45));
+  cityLights.setNight(night); christmas.setNight(night);
+  world.mat.wall.emissiveIntensity = night * 0.9;
   // cancelli dei parchi: aperti dalle 7 alle 21
   world.setGates(h < 7 || h >= 21);
   if (S.trafficBase !== undefined) traffic.density = S.trafficBase * trafficByHour(h);
@@ -1172,6 +1187,7 @@ function tick(dt, now) {
     if (S.revealT <= 0 && cityMap) { S.revealT = 0.5; cityMap.reveal(p.x, p.z, 150); }
     world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4, S.racers.slice(1, S.humans));
     if (S.phase === 'race') applyClock(dt);
+    cityLights.update(dt, p.x, p.z); christmas.update(dt);
     updateCamera(dt);
     updateHud(dt);
     if (S.views.length > 1) updateViewHuds(dt);
@@ -1184,7 +1200,7 @@ function tick(dt, now) {
 requestAnimationFrame(frame);
 
 // accesso per il debug dalla console: __game.step(n) avanza n fotogrammi da 1/60 s anche a schermo nascosto
-window.__game = {
+window.__game = { christmas, cityLights,
   S, world, graph, traffic, trams, parking, checkpoints, landmarks, renderer, scene, signals, pads, progress, career, camera, keys, roadFx, gp,
   get cityMap() { return cityMap; },
   step(n = 60, dt = 1 / 60) { for (let i = 0; i < n; i++) { pollPads(dt); tick(dt, performance.now()); } renderViews(); },
