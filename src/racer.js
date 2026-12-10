@@ -553,6 +553,22 @@ export class Racer {
     const dx = (r[hi * 2] - r[lo * 2]) / L, dz = (r[hi * 2 + 1] - r[lo * 2 + 1]) / L;
     return [r[lo * 2] + (r[hi * 2] - r[lo * 2]) * t, r[lo * 2 + 1] + (r[hi * 2 + 1] - r[lo * 2 + 1]) * t, dx, dz];
   }
+  // modalità "Cambio mezzo": si passa al modello indicato (qualunque, anche non comprato), senza fermarsi.
+  // La catena riparte da quel mezzo; i mezzi dopo nella catena restano quelli di sempre.
+  swapTo(mode, id) {
+    const base = this.baseProfileFn || (this.baseProfileFn = this.profileFn);
+    this.profileFn = (m) => (m === mode ? buildProfile(m, id) : base(m));
+    this._profs = {};
+    const sp = this.speed, fx = Math.sin(this.h), fz = -Math.cos(this.h);
+    this.chain = CHAIN.slice(CHAIN.indexOf(mode));
+    this.chainIdx = 0;
+    this.setMode(mode);
+    this.unstick();
+    // si riparte con metà della velocità, nella direzione del muso
+    const v = Math.min(sp, this.prof.maxSpeed) * 0.5; this.vx = fx * v; this.vz = fz * v;
+    this.invuln = 1; this.vault = 0; this.sinkT = 0;
+    this.events.push({ type: 'swap', to: mode, id });
+  }
   // prende un veicolo da un selettore: la catena riparte da quel mezzo
   takeVehicle(mode) {
     this.chain = CHAIN.slice(CHAIN.indexOf(mode));

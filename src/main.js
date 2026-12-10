@@ -21,6 +21,25 @@ import { RoadFx } from './effects.js';
 import { Pads, B as PB, menuNav } from './gamepad.js';
 import { setupApp } from './app.js';
 import { Career, MODELS, buildProfile, raceRewards, levelFromXp } from './progression.js';
+// modalità "Cambio mezzo": ogni N secondi tutti passano a un mezzo a caso tra TUTTI i modelli (non solo quelli scelti)
+const SWAP_POOL = () => ['car', 'moto', 'onewheel'].flatMap((m) => Object.keys(MODELS[m]).map((id) => [m, id]));
+function swapAll() {
+  const pool = SWAP_POOL();
+  for (const r of S.racers) {
+    if (r.finished) continue;
+    const [m, id] = pool[(Math.random() * pool.length) | 0];
+    r.swapTo(m, id); spark(r.x, r.z, 18, 0xffd23b);
+    if (r === S.player) { toast(`🔀 ${MODELS[m][id].name}!`, 2.5); updateChainHud(); }
+  }
+}
+function updateSwap(dt) {
+  const el = $('swap');
+  if (!S.swapEvery || !(S.phase === 'race')) { el.classList.add('hidden'); return; }
+  S.swapT -= dt;
+  if (S.swapT <= 0) { S.swapT += S.swapEvery; swapAll(); }
+  el.classList.remove('hidden'); el.classList.toggle('soon', S.swapT <= 5);
+  el.textContent = `🔀 ${Math.ceil(S.swapT)}`;
+}
 import { renderGarage, renderAchievements, profileHeader } from './garage.js';
 import { CityLights, litWindowsTexture } from './citylights.js';
 import { Christmas, christmasActive } from './christmas.js';
@@ -181,13 +200,15 @@ function buildMenu() {
   // Natale: la scelta si ricorda; cambiarla rifà luminarie e mercatini
   try { S.xmasMode = localStorage.getItem('milanorush-xmas') || 'auto'; } catch { S.xmasMode = 'auto'; }
   try { $('opt-weather').value = localStorage.getItem('milanorush-weather') || 'clear'; } catch { /* ignora */ }
+  try { $('opt-swap').value = localStorage.getItem('milanorush-swap') || '0'; } catch { /* ignora */ }
+  $('opt-swap').addEventListener('change', () => { try { localStorage.setItem('milanorush-swap', $('opt-swap').value); } catch { /* ignora */ } optsSum(); });
   $('opt-weather').addEventListener('change', () => { try { localStorage.setItem('milanorush-weather', $('opt-weather').value); } catch { /* ignora */ } optsSum(); });
   $('opt-xmas').value = S.xmasMode;
   $('opt-xmas').addEventListener('change', () => { S.xmasMode = $('opt-xmas').value; try { localStorage.setItem('milanorush-xmas', S.xmasMode); } catch { /* ignora */ } if (graph.nE) christmas.init(graph, world, christmasActive(S.xmasMode)); });
   const optsSum = () => {
     const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
     const n = +$('opt-players').value;
-    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}${$('opt-weather').value !== 'clear' ? ' · ' + t('opt-weather').toLowerCase() : ''}`;
+    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}${$('opt-weather').value !== 'clear' ? ' · ' + t('opt-weather').toLowerCase() : ''}${+$('opt-swap').value ? ' · cambio mezzo ogni 30 s' : ''}`;
     if (n > 1) $('fold-opts').open = true;
   };
   for (const s of document.querySelectorAll('.opts select')) s.addEventListener('change', optsSum);
@@ -263,6 +284,7 @@ function trafficByHour(h) {
   if (h < 19.5) return 1.45; if (h < 22) return 0.8; return 0.5;
 }
 // meteo scelto prima della gara: lo sentono le gomme di tutti e si vede (gocce, fiocchi, cielo, fulmini)
+function setSwap() { S.swapEvery = +$('opt-swap').value || 0; S.swapT = S.swapEvery; }
 function setWeather() {
   const k = pickWeather($('opt-weather').value);
   weather.set(k, world, ground);
@@ -271,7 +293,7 @@ function setWeather() {
   if (k !== 'clear') toast(`Meteo: ${WEATHER[k].name}${k === 'clear' ? '' : ' · strade scivolose'}`, 3);
 }
 function setStartHour() {
-  setWeather();
+  setWeather(); setSwap();
   const v = $('opt-hour').value;
   if (v === 'now') { const d = new Date(); S.hour = d.getHours() + d.getMinutes() / 60; } else S.hour = +v;
   applyClock(0);
@@ -1205,6 +1227,7 @@ function tick(dt, now) {
     world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4, S.racers.slice(1, S.humans));
     if (S.phase === 'race') applyClock(dt);
     cityLights.update(dt, p.x, p.z); christmas.update(dt); weather.update(dt, camera);
+    updateSwap(dt);
     updateCamera(dt);
     updateHud(dt);
     if (S.views.length > 1) updateViewHuds(dt);
