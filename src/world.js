@@ -518,6 +518,25 @@ export class World {
     }
     return false;
   }
+  // il tratto da (x0,z0) a (x1,z1) attraversa il muro di un edificio? (nei varchi degli androni il muro non c'è)
+  crossesBuilding(x0, z0, x1, z1) {
+    if (Math.abs(x1 - x0) + Math.abs(z1 - z0) < 1e-6) return false;
+    const a0 = Math.floor(Math.min(x0, x1) / CELL), a1 = Math.floor(Math.max(x0, x1) / CELL);
+    const b0 = Math.floor(Math.min(z0, z1) / CELL), b1 = Math.floor(Math.max(z0, z1) / CELL);
+    const dx = x1 - x0, dz = z1 - z0;
+    for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) {
+      const l = this.grid.get(cellKey(a, b)); if (!l) continue;
+      for (let i = 0; i < l.length; i += 2) {
+        const s = l[i].segs[l[i + 1]];
+        if (s[4] !== OB_BUILDING) continue;
+        const ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
+        if (Math.abs(den) < 1e-9) continue;
+        const t = ((s[0] - x0) * ez - (s[1] - z0) * ex) / den, u = ((s[0] - x0) * dz - (s[1] - z0) * dx) / den;
+        if (t > 0 && t <= 1 && u >= 0 && u <= 1) return true;
+      }
+    }
+    return false;
+  }
   // un posto libero da edifici, muri, recinzioni e rottami dove far comparire qualcosa di raggio r
   clearSpot(x, z, r) {
     if (this.insideBuilding(x, z)) return false;

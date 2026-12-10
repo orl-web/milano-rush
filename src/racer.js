@@ -46,7 +46,7 @@ export class Racer {
     this.ai.route = null;
     this.drifting = false; this.driftT = 0; this.driftTier = 0; this.boost = 0; this.slideT = 0;
   }
-  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = this.vz = 0; this.syncMesh(0); }
+  place(x, z, h) { this.x = x; this.z = z; this.h = h; this.vx = this.vz = 0; this.syncMesh(0); this.markSafe(); }
 
   damage(amount, source) {
     if (this.invuln > 0 || this.finished) return;
@@ -86,6 +86,7 @@ export class Racer {
     this.stepAside(2.6);
     this.vx *= 0.25; this.vz *= 0.25;
     this.setMode(this.mode);
+    this.unstick();
     this.invuln = 1.6;
     this.events.push({ type: 'wreck', from: old, to: this.mode });
   }
@@ -95,7 +96,7 @@ export class Racer {
     const rx = Math.cos(this.h), rz = Math.sin(this.h);
     for (const s of [1, -1]) {
       const x = this.x + rx * d * s, z = this.z + rz * d * s;
-      if (this.world.clearSpot(x, z, 0.35)) { this.x = x; this.z = z; return; }
+      if (this.world.clearSpot(x, z, 0.35) && !this.world.insideBuilding((this.x + x) / 2, (this.z + z) / 2)) { this.x = x; this.z = z; return; }
     }
   }
   // abbandona il mezzo: scende e prosegue a piedi, perdendo questo mezzo e i successivi della catena
@@ -113,6 +114,7 @@ export class Racer {
     this.stepAside(old === 'car' ? 2.2 : 1.2);
     this.vx *= 0.3; this.vz *= 0.3;
     this.setMode('foot');
+    this.unstick();
     this.invuln = 1;
     this.events.push({ type: 'abandon', from: old });
     return true;
@@ -216,7 +218,55 @@ export class Racer {
         if (impact > 9 && this.mode !== 'foot') { this.damage((impact - 9) * 1.8, 'wall'); this.events.push({ type: 'crash', impact }); if (this.drifting) this.endDrift(false); }
       }
     }
+    this.guardInside();
     this.syncMesh(dt);
+  }
+
+  // ---- mai incastrati dentro gli edifici ----
+  // il corpo (fila di cerchi del mezzo attuale) sta in (x, z) senza toccare muri ed edifici e senza finirci dentro?
+  fitsAt(x, z, h = this.h) {
+    const w = this.world, mode = this.mode === 'foot' ? 'foot' : 'car', r = this.hitR ?? this.radius;
+    const fx = Math.sin(h), fz = -Math.cos(h);
+    for (const off of this.hitOffs || [0]) {
+      const cx = x + fx * off, cz = z + fz * off;
+      if (w.insideBuilding(cx, cz) && !this.onRoad(cx, cz)) return false;
+      if (w.collideCircle({ x: cx, z: cz, radius: r }, mode, null)) return false;
+    }
+    return true;
+  }
+  onRoad(x, z) { const s = this.world.surface(x, z); return s.road || s.path; }
+  // dopo un cambio di mezzo (rottura, abbandono, selettore) il mezzo nuovo può essere più lungo o largo e finire nel muro:
+  // si cerca il posto libero più vicino attorno, a cerchi sempre più larghi; se non c'è, la strada più vicina
+  unstick() {
+    if (this.fitsAt(this.x, this.z)) { this.markSafe(); return; }
+    for (let d = 0.6; d <= 9; d += 0.6) {
+      const n = Math.max(8, Math.round(d * 5));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, x = this.x + Math.cos(a) * d, z = this.z + Math.sin(a) * d;
+        // non si attraversa un edificio per uscire: il punto di mezzo non deve stare dentro
+        if (this.world.insideBuilding((this.x + x) / 2, (this.z + z) / 2) && !this.onRoad((this.x + x) / 2, (this.z + z) / 2)) continue;
+        if (this.fitsAt(x, z)) { this.x = x; this.z = z; this.markSafe(); return; }
+      }
+    }
+    this.toRoad();
+  }
+  // rimesso sulla strada più vicina (ultima risorsa)
+  toRoad() {
+    const n = this.graph && this.graph.nearest(this.x, this.z, this.prof.route || 'car', 500);
+    if (n) { this.x = n.x; this.z = n.z; }
+    this.vx = this.vz = 0; this.markSafe();
+  }
+  markSafe() { this.safe = { x: this.x, z: this.z, h: this.h }; }
+  // a ogni passo: il mezzo ha attraversato il muro di un edificio (urto troppo forte, spinta di un rottame, cambio di mezzo)
+  // oppure è entrato dentro un edificio da un androne uscendo dalla strada che lo attraversa?
+  // allora torna all'ultimo posto buono e rimbalza; altrimenti questo diventa il nuovo posto buono
+  guardInside() {
+    const s = this.safe, w = this.world;
+    const inside = w.insideBuilding(this.x, this.z) && !this.onRoad(this.x, this.z);
+    const crossed = s && w.crossesBuilding(s.x, s.z, this.x, this.z);
+    if (!inside && !crossed) { this.markSafe(); return; }
+    if (s && Math.hypot(s.x - this.x, s.z - this.z) < 40) { this.x = s.x; this.z = s.z; this.vx *= -0.3; this.vz *= -0.3; }
+    if (!this.fitsAt(this.x, this.z)) this.unstick();
   }
 
   // fine del drift: se è andato bene (ok) e abbastanza lungo dà il turbo, altrimenti si perde la carica
@@ -481,6 +531,7 @@ export class Racer {
     this.chain = CHAIN.slice(CHAIN.indexOf(mode));
     this.chainIdx = 0;
     this.setMode(mode);
+    this.unstick();
     this.invuln = 1.2; this.vault = 0;
     this.events.push({ type: 'pickup', to: mode });
   }
