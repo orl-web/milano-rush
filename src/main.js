@@ -24,6 +24,7 @@ import { Career, MODELS, buildProfile, raceRewards, levelFromXp } from './progre
 import { renderGarage, renderAchievements, profileHeader } from './garage.js';
 import { CityLights, litWindowsTexture } from './citylights.js';
 import { Christmas, christmasActive } from './christmas.js';
+import { Weather, WEATHER, pickWeather } from './weather.js';
 
 const $ = (id) => document.getElementById(id);
 const ICON = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v.icon]));
@@ -50,7 +51,7 @@ sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 400 });
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
-const cityLights = new CityLights(scene), christmas = new Christmas(scene);
+const cityLights = new CityLights(scene), christmas = new Christmas(scene), weather = new Weather(scene);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ color: 0x9d9a92 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
@@ -179,12 +180,14 @@ function buildMenu() {
   // riassunto delle opzioni accanto al titolo della sezione richiusa
   // Natale: la scelta si ricorda; cambiarla rifà luminarie e mercatini
   try { S.xmasMode = localStorage.getItem('milanorush-xmas') || 'auto'; } catch { S.xmasMode = 'auto'; }
+  try { $('opt-weather').value = localStorage.getItem('milanorush-weather') || 'clear'; } catch { /* ignora */ }
+  $('opt-weather').addEventListener('change', () => { try { localStorage.setItem('milanorush-weather', $('opt-weather').value); } catch { /* ignora */ } optsSum(); });
   $('opt-xmas').value = S.xmasMode;
   $('opt-xmas').addEventListener('change', () => { S.xmasMode = $('opt-xmas').value; try { localStorage.setItem('milanorush-xmas', S.xmasMode); } catch { /* ignora */ } if (graph.nE) christmas.init(graph, world, christmasActive(S.xmasMode)); });
   const optsSum = () => {
     const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
     const n = +$('opt-players').value;
-    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}`;
+    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}${$('opt-weather').value !== 'clear' ? ' · ' + t('opt-weather').toLowerCase() : ''}`;
     if (n > 1) $('fold-opts').open = true;
   };
   for (const s of document.querySelectorAll('.opts select')) s.addEventListener('change', optsSum);
@@ -259,7 +262,16 @@ function trafficByHour(h) {
   if (h < 5) return 0.35; if (h < 7) return 0.6; if (h < 9.5) return 1.45; if (h < 17) return 1.0;
   if (h < 19.5) return 1.45; if (h < 22) return 0.8; return 0.5;
 }
+// meteo scelto prima della gara: lo sentono le gomme di tutti e si vede (gocce, fiocchi, cielo, fulmini)
+function setWeather() {
+  const k = pickWeather($('opt-weather').value);
+  weather.set(k, world, ground);
+  Racer.weather = WEATHER[k];
+  S.weather = k;
+  if (k !== 'clear') toast(`Meteo: ${WEATHER[k].name}${k === 'clear' ? '' : ' · strade scivolose'}`, 3);
+}
 function setStartHour() {
+  setWeather();
   const v = $('opt-hour').value;
   if (v === 'now') { const d = new Date(); S.hour = d.getHours() + d.getMinutes() / 60; } else S.hour = +v;
   applyClock(0);
@@ -280,6 +292,8 @@ function applyClock(dt) {
   // di sera: lampioni, finestre accese e luci di Natale
   const night = Math.min(1, Math.max(0, (0.55 - day) / 0.45));
   cityLights.setNight(night); christmas.setNight(night);
+  if (S.fogBase) scene.fog.near = S.fogBase[0];
+  weather.atmosphere(scene, sun, hemi, (S.fogBase || VIEW.fog)[1]);
   world.mat.wall.emissiveIntensity = night * 0.9;
   // cancelli dei parchi: aperti dalle 7 alle 21
   world.setGates(h < 7 || h >= 21);
@@ -1043,7 +1057,7 @@ function applyQuality(fromMenu) {
   renderer.shadowMap.enabled = sun.castShadow = shadows;
   if (shadows && sun.shadow.mapSize.x !== q.shadow) { sun.shadow.mapSize.set(q.shadow, q.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   VIEW.loadRadius = q.loadR; VIEW.keepRadius = q.loadR + 1;
-  scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1];
+  scene.fog.near = q.fog[0]; scene.fog.far = q.fog[1]; S.fogBase = q.fog;
   camera.far = q.fog[1] + 300; camera.updateProjectionMatrix();
   for (const v2 of S.views || []) if (v2.cam !== camera) { v2.cam.far = camera.far; v2.cam.updateProjectionMatrix(); }
 }
@@ -1190,7 +1204,7 @@ function tick(dt, now) {
     if (S.revealT <= 0 && cityMap) { S.revealT = 0.5; cityMap.reveal(p.x, p.z, 150); }
     world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4, S.racers.slice(1, S.humans));
     if (S.phase === 'race') applyClock(dt);
-    cityLights.update(dt, p.x, p.z); christmas.update(dt);
+    cityLights.update(dt, p.x, p.z); christmas.update(dt); weather.update(dt, camera);
     updateCamera(dt);
     updateHud(dt);
     if (S.views.length > 1) updateViewHuds(dt);

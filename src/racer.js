@@ -9,6 +9,7 @@ const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Racer {
+  static weather = { grip: 1, speed: 1 };
   // profile(mode) -> profilo del mezzo (modello + potenziamenti); di serie i modelli base
   constructor({ id, name, color, isBot, startMode, scene, world, graph, skill = 1, profile }) {
     Object.assign(this, { id, name, color, isBot, scene, world, graph, skill });
@@ -146,7 +147,9 @@ export class Racer {
     const rough = p.rough ?? 1;
     if (rough !== 1 && surf.surf !== 0) mult = Math.min(1, 1 - (1 - mult) * rough);
     let grip = 1 - (1 - S.grip) * rough, turnK = 1 - (1 - S.turn) * rough;
+    if (surf.shallow) { this.wet = Math.max(this.wet || 0, 0.4); mult *= 0.7; } // pozza: rallenta e fa slittare, non si affonda
     if (this.wet > 0) grip *= 0.45; // pozzanghera
+    grip *= Racer.weather.grip; turnK *= 0.6 + 0.4 * Racer.weather.grip; mult *= Racer.weather.speed; // pioggia, neve, temporale
     if (surf.water) { mult = this.mode === 'foot' ? 0.35 : 0.3; grip = 0.3; if (this.mode !== 'foot') this.damage(14 * dt, 'water'); }
     if (p.rails && (surf.flags & 16)) grip *= p.rails; // binari del tram: moto e onewheel scivolano
     if (this.mode === 'foot') { grip = 1; turnK = 1; mult = surf.water ? 0.35 : 1; }

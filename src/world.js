@@ -558,18 +558,22 @@ export class World {
     if (best) return { road: best.cls <= 9, path: best.cls > 9, cls: best.cls, flags: best.flags, surf: best.surf || 0, water: false, dirx: best.dirx, dirz: best.dirz };
     // acqua?
     const ch = this.chunks.get(chunkKey(Math.floor(x / CHUNK), Math.floor(z / CHUNK)));
-    let water = false;
+    // acqua profonda (fiumi, canali, laghi, vasche grandi) o solo una pozza (fossi, fontanelle, specchi d'acqua piccoli)?
+    let water = false, deep = false;
     if (ch) for (const w of ch.water) {
       if (w.line) {
         const p = w.line;
         for (let k = 0; k + 3 < p.length && !water; k += 2) {
           const dx = p[k + 2] - p[k], dz = p[k + 3] - p[k + 1], L2 = dx * dx + dz * dz || 1;
           let t = ((x - p[k]) * dx + (z - p[k + 1]) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-          if (Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t) < w.w / 2) water = true;
+          if (Math.hypot(x - p[k] - dx * t, z - p[k + 1] - dz * t) < w.w / 2) { water = true; deep = w.w >= 3; }
         }
-      } else if (x >= w.minx && x <= w.maxx && z >= w.minz && z <= w.maxz && pointInPoly(x, z, w.pts)) water = true;
+      } else if (x >= w.minx && x <= w.maxx && z >= w.minz && z <= w.maxz && pointInPoly(x, z, w.pts)) {
+        water = true; deep = Math.min(w.maxx - w.minx, w.maxz - w.minz) >= 6 && (w.maxx - w.minx) * (w.maxz - w.minz) >= 300;
+      }
       if (water) break;
     }
+    if (water && !deep) return { road: false, path: false, cls: 0, flags: 0, surf: 'off', water: false, shallow: true };
     return { road: false, path: false, cls: 0, flags: 0, surf: water ? 'water' : 'off', water };
   }
   // Linea di vista libera da edifici (per mirare)
