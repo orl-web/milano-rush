@@ -68,8 +68,9 @@ export class Racer {
     if (dmg > 6) { this.crashes++; this.pull = Math.max(-0.35, Math.min(0.35, this.pull + (Math.random() < 0.5 ? -1 : 1) * dmg / 160)); }
     if (this.hp <= 0) this.wreck(source);
   }
-  wreck() {
+  wreck(source, force) {
     const old = this.mode;
+    if (force) this.hp = 0;
     if (this.chainIdx >= this.chain.length - 1) return;
     // animazione di rottura (1 s), poi resta il rottame fermo (auto e moto); i mezzi leggeri spariscono in pezzi
     const ob = old === 'onewheel' ? null : { x: this.x, z: this.z, r: old === 'car' ? 1.9 : 0.7, mesh: null, t: 0 };

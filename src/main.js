@@ -32,6 +32,34 @@ function swapAll() {
     if (r === S.player) { toast(`🔀 ${MODELS[m][id].name}!`, 2.5); updateChainHud(); }
   }
 }
+// modalità "Bomba": chi resta sotto i 20 km/h per più di 5 s esplode e passa al mezzo successivo della catena.
+// Il conto parte solo dopo che il mezzo ha superato la soglia una volta (o dopo 8 s): così c'è tempo per partire.
+// A piedi (ultimo anello della catena) non si esplode più. Per i mezzi lentissimi la soglia è metà della loro velocità.
+const BOMB_KMH = 20, BOMB_SEC = 5;
+function updateBomb(dt) {
+  const el = $('bomb');
+  if (!S.bombOn || S.phase !== 'race') { el.classList.add('hidden'); return; }
+  let show = null;
+  for (const r of S.racers) {
+    if (r.finished || r.mode === 'foot' || r.chainIdx >= r.chain.length - 1 || r.sinkT > 0) { r.bombT = 0; continue; }
+    if (r.bombMesh !== r.mesh) { r.bombMesh = r.mesh; r.bombT = 0; r.bombArmed = false; r.bombAge = 0; } // mezzo nuovo: si riparte da capo
+    r.bombAge += dt;
+    const lim = Math.min(BOMB_KMH / 3.6, r.prof.maxSpeed * 0.5);
+    if (r.speed >= lim) { r.bombArmed = true; r.bombT = 0; }
+    else if (r.bombArmed || r.bombAge > 8) {
+      r.bombT += dt;
+      if (r.bombT >= BOMB_SEC) {
+        r.bombT = 0; spark(r.x, r.z, 40, 0xff5a1e); spark(r.x, r.z, 20, 0xffd23b);
+        r.wreck('bomb', true);
+        if (r === S.player) { toast('💥 BOOM! Troppo lento', 2.5); updateChainHud(); gp.rumble(1, 1, 600); S.jolt = 0.5; }
+        continue;
+      }
+    }
+    if (r === S.player && r.bombT > 0) show = BOMB_SEC - r.bombT;
+  }
+  el.classList.toggle('hidden', show === null);
+  if (show !== null) el.textContent = `💣 ${show.toFixed(1)}`;
+}
 function updateSwap(dt) {
   const el = $('swap');
   if (!S.swapEvery || !(S.phase === 'race')) { el.classList.add('hidden'); return; }
@@ -201,6 +229,8 @@ function buildMenu() {
   try { S.xmasMode = localStorage.getItem('milanorush-xmas') || 'auto'; } catch { S.xmasMode = 'auto'; }
   try { $('opt-weather').value = localStorage.getItem('milanorush-weather') || 'clear'; } catch { /* ignora */ }
   try { $('opt-swap').value = localStorage.getItem('milanorush-swap') || '0'; } catch { /* ignora */ }
+  try { $('opt-bomb').value = localStorage.getItem('milanorush-bomb') || '0'; } catch { /* ignora */ }
+  $('opt-bomb').addEventListener('change', () => { try { localStorage.setItem('milanorush-bomb', $('opt-bomb').value); } catch { /* ignora */ } optsSum(); });
   $('opt-swap').addEventListener('change', () => { try { localStorage.setItem('milanorush-swap', $('opt-swap').value); } catch { /* ignora */ } optsSum(); });
   $('opt-weather').addEventListener('change', () => { try { localStorage.setItem('milanorush-weather', $('opt-weather').value); } catch { /* ignora */ } optsSum(); });
   $('opt-xmas').value = S.xmasMode;
@@ -208,7 +238,7 @@ function buildMenu() {
   const optsSum = () => {
     const t = (id) => $(id).options[$(id).selectedIndex].text.replace(/ \(.*\)/, '');
     const n = +$('opt-players').value;
-    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}${$('opt-weather').value !== 'clear' ? ' · ' + t('opt-weather').toLowerCase() : ''}${+$('opt-swap').value ? ' · cambio mezzo ogni 30 s' : ''}`;
+    $('opts-sum').textContent = `${n > 1 ? n + ' giocatori · ' : ''}${t('opt-bots')} avversari · traffico ${t('opt-traffic').toLowerCase()} · ${t('opt-hour')} · grafica ${t('opt-quality').toLowerCase()}${$('opt-weather').value !== 'clear' ? ' · ' + t('opt-weather').toLowerCase() : ''}${+$('opt-swap').value ? ' · cambio mezzo ogni 30 s' : ''}${$('opt-bomb').value === '1' ? ' · bomba' : ''}`;
     if (n > 1) $('fold-opts').open = true;
   };
   for (const s of document.querySelectorAll('.opts select')) s.addEventListener('change', optsSum);
@@ -284,7 +314,7 @@ function trafficByHour(h) {
   if (h < 19.5) return 1.45; if (h < 22) return 0.8; return 0.5;
 }
 // meteo scelto prima della gara: lo sentono le gomme di tutti e si vede (gocce, fiocchi, cielo, fulmini)
-function setSwap() { S.swapEvery = +$('opt-swap').value || 0; S.swapT = S.swapEvery; }
+function setSwap() { S.swapEvery = +$('opt-swap').value || 0; S.swapT = S.swapEvery; S.bombOn = $('opt-bomb').value === '1'; }
 function setWeather() {
   const k = pickWeather($('opt-weather').value);
   weather.set(k, world, ground);
@@ -1227,7 +1257,7 @@ function tick(dt, now) {
     world.update(p.x, p.z, VIEW.loadRadius, VIEW.keepRadius, p.x + p.vx * 4, p.z + p.vz * 4, S.racers.slice(1, S.humans));
     if (S.phase === 'race') applyClock(dt);
     cityLights.update(dt, p.x, p.z); christmas.update(dt); weather.update(dt, camera);
-    updateSwap(dt);
+    updateSwap(dt); updateBomb(dt);
     updateCamera(dt);
     updateHud(dt);
     if (S.views.length > 1) updateViewHuds(dt);

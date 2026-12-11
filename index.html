@@ -25,7 +25,7 @@
     <div id="hud-top">
       <div id="pos" class="pill">1/4</div>
       <div id="compass"><div id="compass-arrow"><svg viewBox="0 0 48 64" aria-hidden="true"><path d="M24 2 L45 30 L32 30 L32 61 L16 61 L16 30 L3 30 Z" fill="currentColor" stroke="#0b0d12" stroke-width="3" stroke-linejoin="round"/></svg></div><div id="dist">—</div><div id="dist-label">al traguardo</div></div>
-      <div id="time-col"><div id="time" class="pill">0:00.0</div><div id="clock" class="pill">☀️ 12:00</div><div id="swap" class="pill hidden">🔀 30</div></div>
+      <div id="time-col"><div id="time" class="pill">0:00.0</div><div id="clock" class="pill">☀️ 12:00</div><div id="swap" class="pill hidden">🔀 30</div><div id="bomb" class="pill hidden">💣 5.0</div></div>
     </div>
     <div id="hud-bottom">
       <div id="chain"></div>
@@ -67,6 +67,7 @@
         <label>Avversari <select id="opt-bots"><option>1</option><option>2</option><option selected>3</option><option>5</option></select></label>
         <label>Traffico <select id="opt-traffic"><option value="0.4">Leggero</option><option value="1" selected>Normale</option><option value="1.6">Caos</option></select></label>
         <label>Ora <select id="opt-hour"><option value="now" selected>Adesso</option><option value="8">8:00 punta</option><option value="13">13:00</option><option value="18.5">18:30 tramonto</option><option value="23">23:00 notte</option></select></label>
+        <label>Bomba <select id="opt-bomb"><option value="0" selected>No</option><option value="1">Esplodi se vai sotto i 20 km/h per più di 5 s</option></select></label>
         <label>Cambio mezzo <select id="opt-swap"><option value="0" selected>No</option><option value="30">Ogni 30 s, a caso tra tutti i mezzi</option></select></label>
         <label>Meteo <select id="opt-weather"><option value="clear" selected>Sereno</option><option value="rain">Pioggia</option><option value="snow">Neve</option><option value="storm">Temporale coi fulmini</option><option value="random">A sorpresa</option></select></label>
         <label>Natale <select id="opt-xmas"><option value="auto" selected>Dicembre–Epifania</option><option value="on">Sempre</option><option value="off">Mai</option></select></label>

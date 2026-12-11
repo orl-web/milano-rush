@@ -204,6 +204,7 @@ body.touch #toast { font-size: 18px; }
 #time-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 #clock { font-size: 14px; padding: 4px 10px; font-weight: 700; }
 #swap { font-size: 14px; padding: 4px 10px; font-weight: 800; }
+#bomb { font-size: 15px; padding: 4px 10px; font-weight: 800; background: #e8453c; color: #fff; animation: swapPulse 0.35s ease-in-out infinite alternate; }
 #swap.soon { background: #e8453c; color: #fff; animation: swapPulse 0.5s ease-in-out infinite alternate; }
 @keyframes swapPulse { to { transform: scale(1.12); } }
 @media (max-width: 640px) { #clock { font-size: 12px; padding: 3px 8px; } }
